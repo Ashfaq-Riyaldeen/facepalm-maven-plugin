@@ -100,6 +100,58 @@ scanned. `--output` keeps the reports out of the working tree.
 
 ------------------------------------------------------------------------
 
+## pre-commit framework
+
+The [pre-commit framework](https://pre-commit.com/) can run Facepalm in any Git repository, including projects without
+Java source or a Maven build. Install pre-commit 3.2 or newer, Python 3.10 or newer available as `python` on `PATH`,
+a Java 17 or newer runtime available as `java`, and Git. A Python virtual environment is one way to provide the
+`python` command on all three supported platforms: Windows, Linux and macOS.
+
+Add this to `.pre-commit-config.yaml`:
+
+```yaml
+repos:
+  - repo: https://github.com/nikolas-charalambidis/facepalm-maven-plugin
+    rev: v1.2.0
+    hooks:
+      - id: facepalm
+        # Optional CLI options, for example:
+        # args: [--fail-on-warnings]
+```
+
+Then run:
+
+```sh
+pre-commit install
+pre-commit run facepalm
+```
+
+**Release availability:** this integration targets 1.2.0. Until that tag and its `cli` jar are published on Maven
+Central, the example cannot be installed and the first download cannot succeed. Earlier releases do not provide
+the required CLI. Tests use a locally built CLI until the published artifact is available.
+
+The hook uses `language: script` with a Python standard-library wrapper instead of depending on a Docker image.
+pre-commit does not install a Python environment for script hooks. Newer pre-commit versions call this language
+`unsupported_script`; `script` is its compatibility alias.
+
+The wrapper downloads the pinned 1.2.0 CLI and its SHA-256 checksum over HTTPS from Maven Central and verifies the
+jar before caching or running it. Checksums from the same server protect integrity, but are not independent
+publisher authentication. See [release verification](../SECURITY.md#verifying-a-release) for signatures and provenance.
+No Maven or Docker installation is needed, and scanning sends no source files to a service.
+
+The versioned cache is under `PRE_COMMIT_HOME/facepalm/1.2.0` when set, otherwise
+`$XDG_CACHE_HOME/pre-commit/facepalm/1.2.0` or `~/.cache/pre-commit/facepalm/1.2.0`. Every run checks the cached jar's
+checksum. After the first download it works offline. An incomplete or corrupt cache blocks the scan; remove only
+the version directory printed in the error and retry. A missing release, download failure or missing Java also
+blocks the scan. The wrapper returns `2` for setup failures and preserves the CLI's exit codes.
+
+Reports go to a temporary directory removed after the run, unless `args` supplies `--output`. The hook runs once
+even with an empty index. It always scans staged content: `--all-files`, `--files`, and pre-commit filename filters
+do not select files for the CLI. Use the [CLI options](cli.md#options) for scanner exclusions. To scan the complete
+working tree, run the CLI directly without `--staged`.
+
+------------------------------------------------------------------------
+
 ## Important notes
 
 -   The hooks use `mvn -B -ntp` (batch mode, no download progress) rather than

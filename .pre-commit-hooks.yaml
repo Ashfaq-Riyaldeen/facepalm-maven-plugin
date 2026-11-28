@@ -1,0 +1,10 @@
+- id: facepalm
+  name: Facepalm staged secret scan
+  description: Scan staged content for secrets with the standalone Facepalm CLI.
+  entry: .githooks/facepalm.py --staged
+  language: script
+  pass_filenames: false
+  require_serial: true
+  always_run: true
+  stages: [pre-commit, manual]
+  minimum_pre_commit_version: '3.2.0'
