@@ -136,7 +136,7 @@
         <maven-surefire-report-plugin.version>3.6.1</maven-surefire-report-plugin.version>
         <!-- The latest release from Maven Central, used to scan this repository (#189). -->
         <!-- The release workflow's "docs: use version" pull request updates it with each release. -->
-        <facepalm-maven-plugin.version>1.1.0</facepalm-maven-plugin.version>
+        <facepalm-maven-plugin.version>1.1.1</facepalm-maven-plugin.version>
         <!-- Java API compatibility check (#338), only run by the "SemVer" workflow. -->
         <revapi-maven-plugin.version>0.15.1</revapi-maven-plugin.version>
         <revapi-java.version>0.28.4</revapi-java.version>
