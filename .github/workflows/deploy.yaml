@@ -270,13 +270,41 @@ jobs:
           TIMESTAMP: ${{ steps.release_version.outputs.timestamp }}
           PROVENANCE: ${{ steps.provenance.outputs.bundle-path }}
         run: |
+          set -euo pipefail
+          CLI="facepalm-maven-plugin-$VERSION-cli.jar"
+          test -s "target/$CLI"
+          test -s "target/$CLI.asc"
+          (cd target && sha256sum --binary "$CLI" > "$CLI.sha256")
           cp "$PROVENANCE" "target/facepalm-maven-plugin-$VERSION.intoto.jsonl"
           HIGHEST=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
           LATEST=$([ "$HIGHEST" = "v$VERSION" ] && echo true || echo false)
           echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
-          # A resumed run keeps a release created before the failure, with its original artifacts.
+          # Resume without replacing published files. Check the existing members before completing a partial set.
           if gh release view "v$VERSION" >/dev/null 2>&1; then
-            echo "GitHub Release v$VERSION already exists; keeping it."
+            ASSETS=$(gh release view "v$VERSION" --json assets --jq '.assets[].name')
+            MISSING=()
+            for asset in "$CLI" "$CLI.asc" "$CLI.sha256"; do
+              if ! grep -Fxq "$asset" <<< "$ASSETS"; then MISSING+=("target/$asset"); fi
+            done
+            if (( ${#MISSING[@]} )); then
+              EXISTING=$(mktemp -d)
+              trap 'rm -rf "$EXISTING"' EXIT # Only the directory created by mktemp above.
+              for asset in "$CLI" "$CLI.asc" "$CLI.sha256"; do
+                if grep -Fxq "$asset" <<< "$ASSETS"; then
+                  gh release download "v$VERSION" --pattern "$asset" --dir "$EXISTING"
+                  if [[ "$asset" == "$CLI.asc" ]]; then
+                    # Signatures can differ between runs while signing the same bytes.
+                    gpg --batch --no-auto-key-retrieve --verify "$EXISTING/$asset" "target/$CLI"
+                  else
+                    if ! cmp -s "$EXISTING/$asset" "target/$asset"; then
+                      echo "::error::Published $asset differs from the rebuilt artifact; refusing to mix release assets."
+                      exit 1
+                    fi
+                  fi
+                fi
+              done
+              gh release upload "v$VERSION" "${MISSING[@]}"
+            fi
             exit 0
           fi
           START=()
@@ -289,7 +317,8 @@ jobs:
             --notes "Built with JDK $JDK and \`-Dproject.build.outputTimestamp=$TIMESTAMP\`." \
             target/facepalm-maven-plugin-"$VERSION"*.jar target/facepalm-maven-plugin-"$VERSION".pom \
             target/facepalm-maven-plugin-"$VERSION"-cyclonedx.json target/facepalm-maven-plugin-"$VERSION"-cyclonedx.xml \
-            target/facepalm-maven-plugin-"$VERSION"*.asc target/facepalm-maven-plugin-"$VERSION".intoto.jsonl
+            target/facepalm-maven-plugin-"$VERSION"*.asc target/facepalm-maven-plugin-"$VERSION".intoto.jsonl \
+            "target/$CLI.sha256"
 
       # Step 6: Propose the new version in the documentation (README and docs/*.md install snippets).
       # Only for the highest version, so a patch on an older line (e.g. 1.0.3 after 1.1.0) leaves master alone.
