@@ -320,7 +320,7 @@ jobs:
             target/facepalm-maven-plugin-"$VERSION"*.asc target/facepalm-maven-plugin-"$VERSION".intoto.jsonl \
             "target/$CLI.sha256"
 
-      # Step 6: Propose the new version in the documentation (README and docs/*.md install snippets).
+      # Step 6: Propose the new version in the documentation (README, docs/*.md install snippets and JBang catalog).
       # Only for the highest version, so a patch on an older line (e.g. 1.0.3 after 1.1.0) leaves master alone.
       # The PR targets master directly (forward.yaml is not involved). Merge it after publishing the deployment in the
       # Maven Central Portal, so the documentation never points to an unpublished version.
@@ -359,6 +359,10 @@ jobs:
           done
           # The self-scan of this repository (#189). Only the property: the regex above would also hit the project's own <version>${revision}</version>.
           perl -pi -e 's#(<facepalm-maven-plugin\.version>)[^<]+(</facepalm-maven-plugin\.version>)#${1}$ENV{VERSION}${2}#' pom.xml
+          # The CLI classifier starts at 1.2.0; an earlier maintenance release must not break the catalog (#237).
+          if [ "$(printf '%s\n' 1.2.0 "$VERSION" | sort -V | head -1)" = 1.2.0 ]; then
+            perl -pi -e 's#("script-ref":\s*"dev\.nichar:facepalm-maven-plugin:)[^":]+(:cli")#${1}$ENV{VERSION}${2}#' jbang-catalog.json
+          fi
           # CHANGELOG.md (#336): the release notes of this version as a new section below the marker, newest first.
           # The notes are read from a file, so pull request titles are data, never awk or shell code.
           if [ -f CHANGELOG.md ] && ! grep -qF "## [$VERSION]" CHANGELOG.md; then
@@ -387,7 +391,7 @@ jobs:
             exit 0
           fi
           gh pr create --base master --head "$BRANCH" --title "docs: use version $VERSION" --body "$(cat <<EOF2
-          Updates the plugin version in the README and docs install snippets, and the self-scan version in \`pom.xml\`, to \`$VERSION\` (released by the release workflow), and adds the release notes of $VERSION to \`CHANGELOG.md\`.
+          Updates the plugin version in the README and docs install snippets, the self-scan version in \`pom.xml\`, and the JBang catalog (from 1.2.0 on), to \`$VERSION\` (released by the release workflow), and adds the release notes of $VERSION to \`CHANGELOG.md\`.
 
           **Merge only after the $VERSION deployment is published in the [Maven Central Portal](https://central.sonatype.com/publishing/deployments)**, so the documentation never points to an unpublished version and the CI build can resolve the self-scan plugin. Check: https://repo1.maven.org/maven2/dev/nichar/facepalm-maven-plugin/$VERSION/
           EOF2

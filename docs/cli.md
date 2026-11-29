@@ -7,6 +7,22 @@ project.
 The jar is published with every release from 1.2.0 on, next to the plugin jar, with the classifier `cli`:
 `dev.nichar:facepalm-maven-plugin:<version>:jar:cli`.
 
+## Run with JBang
+
+With [JBang](https://www.jbang.dev/documentation/jbang/latest/installation.html) and a Java 17 (or newer) runtime,
+run the latest released CLI without manually downloading the jar:
+
+```bash
+jbang facepalm@Nikolas-Charalambidis/facepalm-maven-plugin [options] [<directory>]
+jbang facepalm@Nikolas-Charalambidis/facepalm-maven-plugin --help
+jbang facepalm@Nikolas-Charalambidis/facepalm-maven-plugin --version
+jbang facepalm@Nikolas-Charalambidis/facepalm-maven-plugin --fail-on-warnings /path/to/project
+```
+
+JBang downloads the CLI from Maven Central and caches it for subsequent runs. Maven is not required. The options,
+directory default and exit codes are the same as when running the jar directly. The catalog is updated by each
+release's documentation version PR; availability starts when the 1.2.0 CLI is published to Maven Central.
+
 ## Download
 
 From Maven Central (replace `<version>` with 1.2.0 or later):
