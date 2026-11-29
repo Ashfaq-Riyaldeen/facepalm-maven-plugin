@@ -24,6 +24,7 @@ import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.File;
 import java.util.Set;
+import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
@@ -66,6 +67,14 @@ public class FacepalmMojo extends AbstractMojo {
      */
     @Parameter(property = "root")
     private File root;
+
+    /** Current selected reactor, including effective project configuration. */
+    @Parameter(defaultValue = "${session}", readonly = true)
+    private MavenSession session;
+
+    /** Opt in to scanning child reactor modules only in their own scan executions. */
+    @Parameter(property = "skipReactorModules")
+    private Boolean skipReactorModules;
 
     /**
      * Thread pool size for parallel scanning. Defaults to CPU count.
@@ -202,6 +211,8 @@ public class FacepalmMojo extends AbstractMojo {
         final var engine = new EngineConfig(threads, maxFileSizeBytes, skipBinaryRegex, skipDirs, useDefaultSkipDirs,
             showProcessed, showSkipped, suppressions);
         engine.setFailOnScanError(failOnScanError);
+        engine.setExcludedModuleDirectories(ReactorModules.exclusions(session, pluginDescriptor,
+            baseDir.toPath().toAbsolutePath().normalize(), skipReactorModules, root != null, getLog()));
         final var scoring = new ScoringConfig(scoringStrategy, errorThreshold, warningThreshold, showScoring,
             showDetails, failOnError, failOnWarnings);
         final var effectiveConfig = new FacepalmConfig(engine, scoring, evaluators, postProcessing, patterns);

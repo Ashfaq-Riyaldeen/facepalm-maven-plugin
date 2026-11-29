@@ -398,6 +398,20 @@ class ScannerEngineTest {
         Assertions.assertEquals(3L, scanner.getStats().getFilesScanned().sum());
     }
 
+    @Test
+    void reactor_exclusions_prune_exact_module_subtrees(@TempDir final Path root) throws Exception {
+        Files.createDirectories(root.resolve("module/nested"));
+        Files.createDirectories(root.resolve("other/module"));
+        Files.writeString(root.resolve("module/nested/file.properties"), "data");
+        Files.writeString(root.resolve("other/module/file.properties"), "data");
+        Files.writeString(root.resolve("root.properties"), "data");
+        final var scanner = scannerWithMinimalContext();
+        getEngineConfig(scanner).setExcludedModuleDirectories(Set.of(root.resolve("module")));
+        scanner.scan(root);
+        Assertions.assertEquals(2L, scanner.getStats().getFilesScanned().sum());
+        Assertions.assertEquals(2L, scanner.getStats().getFilesDiscovered().sum());
+    }
+
     private static long excluded(final ScannerEngine scanner, final ExclusionReason reason) {
         return scanner.getStats().getExclusionBreakdown().getOrDefault(reason, new LongAdder()).sum();
     }

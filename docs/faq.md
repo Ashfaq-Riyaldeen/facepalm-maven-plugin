@@ -53,7 +53,7 @@ No scanner is perfect. If Facepalm flags something that isn't a secret:
    - **Values** are compared verbatim with a finding's value. Use them for tokens that are safe in the repository, such as public test keys, wherever they appear. The file itself is not scanned.
    - **Still visible:** suppressed findings are listed as `SUPPRESSED`, as with inline markers.
    - **Stale entries:** an entry that matches no finding in the scan is reported as an `Unused Suppression` warning at its line in `.facepalmignore`, with a value masked. A moved line therefore shows up twice: the old entry as unused, and the secret again.
-   - **Multi-module builds:** each module scans its own directory, so each module reads its own `.facepalmignore`.
+   - **Multi-module builds:** each scan reads the `.facepalmignore` at its own root. By default, parents also scan child directories. With `skipReactorModules=true`, enabled children are scanned only by their own executions: move suppressions for those paths into the child module's `.facepalmignore`. Parent entries for excluded children become unused-suppression warnings. Skipped or unselected children remain scanned by the parent.
    - **What to use instead:** an interpolation placeholder (item 1) in such files.
 6. **Maven-encrypted passwords** (`{...}` from `mvn --encrypt-password`, or `{[name=master,...]...}` from Maven 4 `mvnenc`) in `settings.xml` are reported, but never as an ERROR: their score is capped just below `errorThreshold`. Anyone with the master password in `settings-security.xml` can decrypt them, so they stay visible as warnings and fail the build only with `failOnWarnings`. A `${env.VAR}` placeholder is the safer choice for a committed settings file.
 

@@ -5,6 +5,7 @@
 
 package dev.nichar.facepalm.config;
 
+import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
 import lombok.AccessLevel;
@@ -89,6 +90,9 @@ public class EngineConfig {
      */
     private boolean failOnScanError;
 
+    /** Absolute module roots delegated to other scans in the current Maven reactor. */
+    private Set<Path> excludedModuleDirectories = Set.of();
+
     public EngineConfig(final Integer threads,
                         final long maxFileSizeBytes,
                         final String skipBinaryRegex,
@@ -98,7 +102,7 @@ public class EngineConfig {
                         final boolean showSkipped,
                         final boolean suppressions) {
         this(threads, maxFileSizeBytes, skipBinaryRegex, skipDirs, useDefaultSkipDirs, showProcessed, showSkipped,
-            suppressions, false);
+            suppressions, false, Set.of());
     }
 
     /**
