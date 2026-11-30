@@ -3,6 +3,7 @@
 # Copyright 2026 Nikolas Charalambidis
 """Acquire the pinned CLI for the pre-commit framework; never execute unverified bytes."""
 
+import argparse
 import hashlib
 import os
 from pathlib import Path
@@ -13,16 +14,14 @@ import sys
 import tempfile
 import urllib.request
 
-VERSION = "1.2.0"
-NAME = f"facepalm-maven-plugin-{VERSION}-cli.jar"
-BASE_URL = f"https://repo.maven.apache.org/maven2/dev/nichar/facepalm-maven-plugin/{VERSION}"
+CENTRAL_URL = "https://repo.maven.apache.org/maven2/dev/nichar/facepalm-maven-plugin"
 
 
-def cache_directory():
+def cache_directory(version):
     home = os.environ.get("PRE_COMMIT_HOME")
     if not home:
         home = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "pre-commit"
-    return Path(home) / "facepalm" / VERSION
+    return Path(home) / "facepalm" / version
 
 
 def digest(path):
@@ -40,11 +39,11 @@ def checksum(text):
     return value.lower()
 
 
-def download(url, destination):
+def download(url, destination, base_url):
     # No credentials, custom mirrors or unencrypted redirects. Trust the system TLS roots.
     class HTTPSOnly(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, request, fp, code, msg, headers, newurl):
-            if not newurl.startswith(BASE_URL + "/"):
+            if not newurl.startswith(base_url + "/"):
                 raise ValueError("unexpected download redirect")
             return super().redirect_request(request, fp, code, msg, headers, newurl)
 
@@ -53,10 +52,12 @@ def download(url, destination):
             shutil.copyfileobj(response, stream)
 
 
-def cli_jar():
-    cache = cache_directory()
-    jar = cache / NAME
-    sha = cache / (NAME + ".sha256")
+def cli_jar(version):
+    cache = cache_directory(version)
+    name = f"facepalm-maven-plugin-{version}-cli.jar"
+    base_url = f"{CENTRAL_URL}/{version}"
+    jar = cache / name
+    sha = cache / (name + ".sha256")
     if jar.exists() or sha.exists():
         try:
             if not jar.is_file() or not sha.is_file() or digest(jar) != checksum(sha.read_text("ascii")):
@@ -70,9 +71,9 @@ def cli_jar():
         staging = Path(temporary)
         staged_sha = staging / sha.name
         staged_jar = staging / jar.name
-        download(f"{BASE_URL}/{sha.name}", staged_sha)
+        download(f"{base_url}/{sha.name}", staged_sha, base_url)
         expected = checksum(staged_sha.read_text("ascii"))
-        download(f"{BASE_URL}/{jar.name}", staged_jar)
+        download(f"{base_url}/{jar.name}", staged_jar, base_url)
         if digest(staged_jar) != expected:
             raise ValueError("CLI SHA-256 mismatch; download was not cached or executed")
         os.replace(staged_sha, sha)
@@ -80,12 +81,24 @@ def cli_jar():
     return jar
 
 
+def release_version(value):
+    if not re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)", value):
+        raise argparse.ArgumentTypeError("--cli-version must be a stable release version in X.Y.Z form")
+    return value
+
+
 def main(args):
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser.add_argument("--cli-version", required=True, type=release_version)
+    try:
+        selected, args = parser.parse_known_args(args)
+    except SystemExit as error:
+        return error.code
     try:
         java = shutil.which("java")
         if java is None:
             raise ValueError("Java 17 or newer must be installed on PATH")
-        jar = cli_jar()
+        jar = cli_jar(selected.cli_version)
         with tempfile.TemporaryDirectory(prefix="facepalm-reports-") as output:
             options = [] if any(arg == "--output" or arg.startswith("--output=") for arg in args) else [
                 "--output", output]

@@ -12,6 +12,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+VERSION = "1.2.0"
+NAME = f"facepalm-maven-plugin-{VERSION}-cli.jar"
+BASE_URL = f"https://repo.maven.apache.org/maven2/dev/nichar/facepalm-maven-plugin/{VERSION}"
+
 ROOT = Path(__file__).resolve().parents[3]
 SPEC = importlib.util.spec_from_file_location("facepalm_hook", ROOT / ".githooks/facepalm.py")
 hook = importlib.util.module_from_spec(SPEC)
@@ -27,48 +31,48 @@ class WrapperTest(unittest.TestCase):
         self.addCleanup(self.env.stop)
 
     @staticmethod
-    def download(url, destination):
+    def download(url, destination, base_url):
         content = b"test jar bytes"
         destination.write_bytes(hashlib.sha256(content).hexdigest().encode("ascii")
                                 if url.endswith(".sha256") else content)
 
     def acquire(self):
         with patch.object(hook, "download", side_effect=self.download):
-            return hook.cli_jar()
+            return hook.cli_jar(VERSION)
 
     def test_verified_download_and_offline_reuse(self):
         jar = self.acquire()
         self.assertEqual(jar.read_bytes(), b"test jar bytes")
         with patch.object(hook, "download", side_effect=AssertionError("network used")):
-            self.assertEqual(hook.cli_jar(), jar)
+            self.assertEqual(hook.cli_jar(VERSION), jar)
 
     def test_corrupt_or_incomplete_cache_is_never_used(self):
         jar = self.acquire()
         jar.write_bytes(b"corrupted")
         with self.assertRaisesRegex(ValueError, "invalid CLI cache"):
-            hook.cli_jar()
+            hook.cli_jar(VERSION)
         jar.unlink()
         with self.assertRaisesRegex(ValueError, "invalid CLI cache"):
-            hook.cli_jar()
+            hook.cli_jar(VERSION)
 
     def test_invalid_checksum_or_failed_download_does_not_publish_cache(self):
         for failure in (ValueError("bad checksum"), OSError("interrupted")):
             with self.subTest(failure=failure):
                 with patch.object(hook, "download", side_effect=failure):
                     with self.assertRaises(type(failure)):
-                        hook.cli_jar()
-                self.assertFalse((hook.cache_directory() / hook.NAME).exists())
-                self.assertEqual(list(hook.cache_directory().iterdir()), [])
+                        hook.cli_jar(VERSION)
+                self.assertFalse((hook.cache_directory(VERSION) / NAME).exists())
+                self.assertEqual(list(hook.cache_directory(VERSION).iterdir()), [])
 
     def test_mismatched_download_is_rejected(self):
-        def wrong_download(url, destination):
-            self.download(url, destination)
+        def wrong_download(url, destination, base_url):
+            self.download(url, destination, base_url)
             if not url.endswith(".sha256"):
                 destination.write_bytes(b"wrong bytes")
         with patch.object(hook, "download", side_effect=wrong_download):
             with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
-                hook.cli_jar()
-        self.assertFalse((hook.cache_directory() / hook.NAME).exists())
+                hook.cli_jar(VERSION)
+        self.assertFalse((hook.cache_directory(VERSION) / NAME).exists())
 
     def test_checksum_format(self):
         for value in ("", "0" * 63, "g" * 64, "0" * 64 + " filename"):
@@ -76,13 +80,48 @@ class WrapperTest(unittest.TestCase):
                 hook.checksum(value)
         self.assertEqual(hook.checksum("A" * 64 + "\n"), "a" * 64)
 
+    def test_versions_have_separate_verified_caches_and_download_urls(self):
+        with patch.object(hook, "download", side_effect=self.download) as download:
+            for version in ("1.2.0", "1.2.1"):
+                jar = hook.cli_jar(version)
+                self.assertEqual(jar.parent, Path(self.temporary.name) / "facepalm" / version)
+                self.assertEqual(jar.name, f"facepalm-maven-plugin-{version}-cli.jar")
+                base = f"https://repo.maven.apache.org/maven2/dev/nichar/facepalm-maven-plugin/{version}"
+                self.assertEqual([call.args[0] for call in download.call_args_list[-2:]], [
+                    f"{base}/facepalm-maven-plugin-{version}-cli.jar.sha256",
+                    f"{base}/facepalm-maven-plugin-{version}-cli.jar"])
+        with patch.object(hook, "download", side_effect=AssertionError("network used")):
+            hook.cli_jar("1.2.0")
+            hook.cli_jar("1.2.1")
+
+    def test_version_argument_forms_are_consumed_without_changing_cli_options(self):
+        for selection in (["--cli-version=1.2.1"], ["--cli-version", "1.2.1"]):
+            with patch.object(hook, "cli_jar", return_value=Path("selected.jar")) as acquire, patch.object(
+                    hook.shutil, "which", return_value="java"), patch.object(
+                    hook.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
+                self.assertEqual(hook.main(["--staged", *selection, "--threads", "2", "--help"]), 0)
+                acquire.assert_called_once_with("1.2.1")
+                self.assertEqual(run.call_args.args[0][5:], ["--staged", "--threads", "2", "--help"])
+
+    def test_missing_invalid_or_abbreviated_version_fails_before_any_side_effect(self):
+        invalid = [[], ["--cli-version"], ["--cli-v=1.2.1"]]
+        invalid.extend([["--cli-version=" + value] for value in (
+            "", "../1.2.1", "/tmp/1.2.1", "v1.2.1", "1.2", "1.2.1-SNAPSHOT", "01.2.1")])
+        with patch.object(hook, "cli_jar") as acquire, patch.object(hook.shutil, "which") as java:
+            for selection in invalid:
+                with self.subTest(selection=selection):
+                    self.assertEqual(hook.main(["--staged", *selection]), 2)
+            acquire.assert_not_called()
+            java.assert_not_called()
+        self.assertEqual(list(Path(self.temporary.name).iterdir()), [])
+
     def test_download_uses_timeout_and_rejects_external_redirects(self):
         destination = Path(self.temporary.name) / "download"
         with patch.object(hook.urllib.request, "build_opener") as build:
             build.return_value.open.return_value = io.BytesIO(b"downloaded bytes")
-            hook.download(hook.BASE_URL + "/jar", destination)
+            hook.download(BASE_URL + "/jar", destination, BASE_URL)
             self.assertEqual(destination.read_bytes(), b"downloaded bytes")
-            build.return_value.open.assert_called_once_with(hook.BASE_URL + "/jar", timeout=30)
+            build.return_value.open.assert_called_once_with(BASE_URL + "/jar", timeout=30)
             handler = build.call_args.args[0]
             for url in ("http://repo.maven.apache.org/jar", "https://example.invalid/jar"):
                 with self.assertRaises(ValueError):
@@ -94,7 +133,7 @@ class WrapperTest(unittest.TestCase):
             with patch.object(hook.shutil, "which", return_value="java"), patch.object(
                     hook.subprocess, "run", return_value=subprocess.CompletedProcess([], code)) as run:
                 args = ["--staged", "--skip-dirs", "a directory,b"]
-                self.assertEqual(hook.main(args), code)
+                self.assertEqual(hook.main(["--cli-version=" + VERSION, *args]), code)
                 command = run.call_args.args[0]
                 self.assertEqual(command[:3], ["java", "-jar", str(jar)])
                 self.assertEqual(command[5:], args)
@@ -104,16 +143,16 @@ class WrapperTest(unittest.TestCase):
         self.acquire()
         with patch.object(hook.shutil, "which", return_value="java"), patch.object(
                 hook.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run:
-            hook.main(["--staged", "--output=chosen directory"])
+            hook.main(["--cli-version=" + VERSION, "--staged", "--output=chosen directory"])
             self.assertEqual(run.call_args.args[0][3:], ["--staged", "--output=chosen directory"])
 
     def test_setup_errors_fail_closed(self):
         with patch.object(hook.shutil, "which", return_value=None):
-            self.assertEqual(hook.main(["--staged"]), 2)
+            self.assertEqual(hook.main(["--cli-version=" + VERSION, "--staged"]), 2)
         with patch.object(hook.shutil, "which", return_value="java"), patch.object(
                 hook, "cli_jar", side_effect=PermissionError("unwritable cache")):
-            self.assertEqual(hook.main(["--staged"]), 2)
+            self.assertEqual(hook.main(["--cli-version=" + VERSION, "--staged"]), 2)
         self.acquire()
         with patch.object(hook.shutil, "which", return_value="java"), patch.object(
                 hook.subprocess, "run", side_effect=OSError("cannot launch Java")):
-            self.assertEqual(hook.main(["--staged"]), 2)
+            self.assertEqual(hook.main(["--cli-version=" + VERSION, "--staged"]), 2)

@@ -17,15 +17,17 @@ from test_pre_commit import ROOT, hook
 
 
 def main(jar):
+    version = "1.2.1"
+    name = f"facepalm-maven-plugin-{version}-cli.jar"
     git = shutil.which("git")
     with tempfile.TemporaryDirectory(prefix="facepalm-acceptance-") as temporary:
         root = Path(temporary)
         env = dict(os.environ, PRE_COMMIT_HOME=str(root / "cache"),
                    GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
-        cache = root / "cache" / "facepalm" / hook.VERSION
+        cache = root / "cache" / "facepalm" / version
         cache.mkdir(parents=True)
-        shutil.copyfile(jar, cache / hook.NAME)
-        (cache / (hook.NAME + ".sha256")).write_text(hook.digest(jar), encoding="ascii")
+        shutil.copyfile(jar, cache / name)
+        (cache / (name + ".sha256")).write_text(hook.digest(jar), encoding="ascii")
         provider = root / "provider"
         consumer = root / "non-java project"
 
@@ -53,7 +55,7 @@ def main(jar):
         revision = git_run(provider, "rev-parse", "HEAD").strip()
         config = consumer / ".pre-commit-config.yaml"
         config.write_text(f'repos:\n- repo: "{provider.as_posix()}"\n  rev: {revision}\n'
-                          '  hooks:\n  - id: facepalm\n', encoding="utf-8")
+                          f'  hooks:\n  - id: facepalm\n    args: [--cli-version={version}]\n', encoding="utf-8")
         git_run(consumer, "add", config.name)
         git_run(consumer, "commit", "-qm", "test setup")
         command = [sys.executable, "-m", "pre_commit", "run", "facepalm", "--verbose"]
