@@ -10,7 +10,7 @@
       Measure two scenarios: a pre-commit hook on a mid-size staged commit (CLI --staged, gitleaks git --staged)
       and a full scan of the corpus. Time both scanners with hyperfine, measure peak RSS and the CLI's scan-only
       time, and write results.md, results.json and the hyperfine JSON files to <dir>. results.md is also appended
-      to the job summary.
+      to the job summary. benchmark.json holds Facepalm's numbers for the benchmark history (#247).
 
 Needs git, hyperfine and GNU time (/usr/bin/time). Uses only the Python standard library.
 """
@@ -245,6 +245,7 @@ def run(jar, gitleaks, corpus, out):
         "full": full,
     }
     (out / "results.json").write_text(json.dumps(results, indent=2) + "\n", encoding="utf-8")
+    (out / "benchmark.json").write_text(json.dumps(history(results), indent=2) + "\n", encoding="utf-8")
     markdown = table(results)
     (out / "results.md").write_text(markdown, encoding="utf-8")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -252,6 +253,21 @@ def run(jar, gitleaks, corpus, out):
         with open(summary, "a", encoding="utf-8") as stream:
             stream.write(markdown)
     print(markdown)
+
+
+def history(results):
+    """Facepalm's numbers in the customSmallerIsBetter format of github-action-benchmark (#247). Gitleaks is not
+    recorded: its timings are a reference, not this project's code, and must not raise regression alerts."""
+    entries = []
+    for scenario, label in (("hook", f"Hook, {HOOK_FILES} staged files"), ("full", "Full scan")):
+        facepalm = results[scenario]["facepalm"]
+        entries += [
+            {"name": f"{label}: wall time", "unit": "s", "value": round(facepalm["mean_seconds"], 3),
+             "range": f"± {facepalm['stddev_seconds']:.3f}"},
+            {"name": f"{label}: scan only", "unit": "s", "value": round(facepalm["scan_seconds"], 3)},
+            {"name": f"{label}: peak RSS", "unit": "MB", "value": round(megabytes(facepalm["peak_rss_bytes"]), 1)},
+        ]
+    return entries
 
 
 def rss(value):

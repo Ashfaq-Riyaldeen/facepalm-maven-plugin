@@ -81,6 +81,23 @@ jobs:
           badges-directory: target/site/badges
           generate-branches-badge: true
 
+      # Benchmark chart (#247) under benchmarks/: the page and data that the "history" job of bench.yaml keeps on the
+      # benchmark-data branch. Read-only fetch of a public branch; a placeholder page until the first result is recorded,
+      # so the link in docs/faq.md always works. The chart is as current as the latest site deployment.
+      - name: Add Benchmark Chart
+        if: github.ref == 'refs/heads/master' && success()
+        run: |
+          set -euo pipefail
+          if git fetch -q --depth 1 origin benchmark-data && git cat-file -e FETCH_HEAD:benchmarks/index.html; then
+            git archive FETCH_HEAD benchmarks | tar -x -C target/site
+          else
+            echo "::notice::No benchmark history yet; publishing a placeholder under benchmarks/."
+            mkdir -p target/site/benchmarks
+            printf '%s\n' '<!doctype html><meta charset="utf-8"><title>Facepalm benchmarks</title>' \
+              '<p>No benchmark results yet. The weekly Benchmarks workflow publishes them here.</p>' \
+              > target/site/benchmarks/index.html
+          fi
+
       # We don't need to manually upload raw XMLs anymore since Maven Site built the HTML locally in the step above.
       # Upload the final HTML pages artifact immediately.
       - name: Upload Pages Artifact

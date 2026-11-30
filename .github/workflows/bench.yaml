@@ -2,6 +2,8 @@ name: Benchmarks
 
 # JMH microbenchmarks of the engine's hot paths (#245) and end-to-end scans compared with Gitleaks (#246): a
 # pre-commit hook on a mid-size staged commit, and a full scan of a large repository.
+# The history of master's results is kept on the benchmark-data branch and published as a chart under /benchmarks on the
+# site (#247); a result more than 1.5 times the previous one fails the run, on master and on labelled pull requests.
 # Not a required check: the numbers are for comparison, not a gate.
 on:
   workflow_dispatch: # Manual trigger.
@@ -12,7 +14,7 @@ on:
     # "labeled" starts a run when the performance label is added; later pushes to a labelled PR run again.
     types: [ opened, synchronize, reopened, labeled ]
 
-# Read-only: the job builds pull request code and only uploads an artifact.
+# Read-only: the jobs build pull request code and only upload artifacts. Only "history" writes, to benchmark-data.
 permissions:
   contents: read
 
@@ -127,4 +129,128 @@ jobs:
             target/bench-e2e/results.json
             target/bench-e2e/hyperfine-hook.json
             target/bench-e2e/hyperfine-full.json
+            target/bench-e2e/benchmark.json
           if-no-files-found: error
+
+  # Benchmark history (#247): appends master's results to the benchmark-data branch, which the "ci" job of build.yaml
+  # publishes on the site under /benchmarks. Runner noise is 10-20%, so only a result more than 1.5 times the previous
+  # one fails the job. The data are pushed before the comparison, so a slow result is recorded too.
+  # Facepalm's end-to-end numbers only (benchmark.json): Gitleaks is a reference, not this project's code.
+  history:
+    name: Benchmark History
+    needs: [ bench, end-to-end ]
+    # !cancelled(): the JMH results are recorded even when the end-to-end job failed, and the other way round.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10 # Normally under 1 min
+    permissions:
+      contents: write # Push to the benchmark-data branch
+    env:
+      DATA_BRANCH: benchmark-data
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # The action pushes with the token passed to it; nothing is stored in .git/config.
+
+      # The action pulls the data branch before it appends; the first run creates it as an empty orphan commit.
+      - name: Create Data Branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --heads origin "$DATA_BRANCH" > /dev/null; then
+            exit 0
+          fi
+          export GIT_AUTHOR_NAME="github-actions[bot]" GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          commit=$(git commit-tree "$(git mktree < /dev/null)" -m "Benchmark history (#247)")
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$commit:refs/heads/$DATA_BRANCH"
+
+      - name: Download JMH Results
+        if: needs.bench.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jmh-result
+          path: ${{ runner.temp }}/jmh
+
+      - name: Record JMH Results
+        if: needs.bench.result == 'success'
+        uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
+        with:
+          name: JMH
+          tool: jmh
+          output-file-path: ${{ runner.temp }}/jmh/jmh-result.json
+          gh-pages-branch: ${{ env.DATA_BRANCH }}
+          benchmark-data-dir-path: benchmarks
+          github-token: ${{ github.token }}
+          auto-push: true
+          alert-threshold: '150%'
+          fail-on-alert: true
+          summary-always: true
+
+      - name: Download End-to-End Results
+        if: ${{ !cancelled() && needs.end-to-end.result == 'success' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-result
+          path: ${{ runner.temp }}/e2e
+
+      - name: Record End-to-End Results
+        if: ${{ !cancelled() && needs.end-to-end.result == 'success' }}
+        uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
+        with:
+          name: End-to-end scan
+          tool: customSmallerIsBetter
+          output-file-path: ${{ runner.temp }}/e2e/benchmark.json
+          gh-pages-branch: ${{ env.DATA_BRANCH }}
+          benchmark-data-dir-path: benchmarks
+          github-token: ${{ github.token }}
+          auto-push: true
+          alert-threshold: '150%'
+          fail-on-alert: true
+          summary-always: true
+
+  # Pull requests labelled "performance" (#247): compares their JMH results with the latest ones of master and fails the
+  # job when a result is more than 1.5 times slower. Read-only, nothing is stored and no comment is written, so pull
+  # requests from forks work the same. Skipped until master has recorded a first result.
+  compare:
+    name: Compare with master
+    needs: bench
+    if: github.event_name == 'pull_request' && needs.bench.result == 'success'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10 # Normally under 1 min
+    steps:
+      # data.js is "window.BENCHMARK_DATA = " followed by JSON; the action reads the JSON from a file.
+      - name: Fetch History
+        id: history
+        run: |
+          set -euo pipefail
+          url="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/benchmark-data/benchmarks/data.js"
+          if ! curl -fsSL --retry 3 -o "$RUNNER_TEMP/data.js" "$url"; then
+            echo "::notice::No benchmark history on master yet; nothing to compare with."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          sed '1s/^window\.BENCHMARK_DATA = //' "$RUNNER_TEMP/data.js" > "$RUNNER_TEMP/history.json"
+          echo "found=true" >> "$GITHUB_OUTPUT"
+
+      - name: Download JMH Results
+        if: steps.history.outputs.found == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jmh-result
+          path: ${{ runner.temp }}/jmh
+
+      - name: Compare JMH Results
+        if: steps.history.outputs.found == 'true'
+        uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
+        with:
+          name: JMH
+          tool: jmh
+          output-file-path: ${{ runner.temp }}/jmh/jmh-result.json
+          external-data-json-path: ${{ runner.temp }}/history.json
+          save-data-file: false
+          alert-threshold: '150%'
+          fail-on-alert: true
+          summary-always: true

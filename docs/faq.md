@@ -64,7 +64,7 @@ No scanner is perfect. If Facepalm flags something that isn't a secret:
 ### Is it slow?
 Facepalm does more per match than a plain regex scanner: every candidate is scored by six evaluators (entropy, location, file extension, placeholders, surrounding context, public exposure) before it becomes an `ERROR`, a `WARNING` or nothing at all. That is what keeps test fixtures, placeholders and example values from failing your build, and it costs CPU time, not your attention.
 
-The weekly `End-to-End Scan` benchmark runs the CLI with default options on a GitHub-hosted `ubuntu-26.04` runner (4 cores of an AMD EPYC 9V45, 16 GiB RAM) with Java 17. The runner hardware varies between runs, so read the numbers as an order of magnitude; the job summary of the latest run has current ones.
+The weekly `End-to-End Scan` benchmark runs the CLI with default options on a GitHub-hosted `ubuntu-26.04` runner (4 cores of an AMD EPYC 9V45, 16 GiB RAM) with Java 17. The runner hardware varies between runs, so read the numbers as an order of magnitude. The [benchmark history](https://www.nikolas-charalambidis.com/facepalm-maven-plugin/benchmarks/) charts every weekly result: these scans and the JMH microbenchmarks of the engine.
 
 #### In a pre-commit hook
 

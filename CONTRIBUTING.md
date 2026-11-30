@@ -164,14 +164,22 @@ The run fails, and with it `mvn -P bench verify` and the `Benchmarks` workflow, 
 - the benchmark sources do not compile, for example after an API change in `src/main` that they use;
 - a benchmark throws, in setup or in the measured method. JMH runs with `-foe true` (fail on error), so the error fails the build instead of skipping the benchmark. The setup checks its own assumptions too: `EvaluatorBenchmark` fails if an evaluator is renamed or removed (update its `@Param` list) or if the corpus produces no findings;
 - without `-DskipTests`: a unit or integration test or a quality gate fails, because the benchmarks run only after them;
-- in the workflow only: no `target/jmh-result.json` is written (the upload step requires it), or the job exceeds its 30-minute timeout.
+- in the workflow only: no `target/jmh-result.json` is written (the upload step requires it), or the job exceeds its 30-minute timeout;
+- in the workflow only: a result is more than 1.5 times the previous one (see [History and alerts](#history-and-alerts)).
 
-They do **not** fail when a change is slower or allocates more. The workflow is not a required check, and nothing compares results automatically.
+Locally they do **not** fail when a change is slower or allocates more. In the workflow only a large regression fails; a smaller one shows in the comparison table of the job summary and in the chart. The workflow is not a required check.
 
 ### When they run
 
 - Locally, on demand: `mvn -P bench verify -DskipTests`, or a subset with `-Dbench.include=<regex>`, for example `-Dbench.include=ScannerEngineBenchmark`.
-- The `Benchmarks` workflow (`.github/workflows/bench.yaml`): weekly on Monday, on manual dispatch, and on pull requests labelled `performance` (when the label is added and on every later push). It uploads `jmh-result.json` as the `jmh-result` artifact. For a performance change, compare that artifact with the one from the latest weekly run on `master`.
+- The `Benchmarks` workflow (`.github/workflows/bench.yaml`): weekly on Monday, on manual dispatch, and on pull requests labelled `performance` (when the label is added and on every later push). It uploads `jmh-result.json` as the `jmh-result` artifact. On a pull request, the `Compare with master` job compares it with the latest results of `master`.
+
+### History and alerts
+
+- On `master`, weekly and on manual dispatch, the `Benchmark History` job appends the JMH results and Facepalm's end-to-end numbers to the `benchmark-data` branch (`benchmarks/data.js`). It is the only job with `contents: write`. The site publishes the chart at [/benchmarks](https://www.nikolas-charalambidis.com/facepalm-maven-plugin/benchmarks/) with the next deployment from `master`.
+- A result more than 1.5 times the previous one (of an earlier commit) fails the job. Runner noise is 10-20% and the runner hardware varies, so the threshold stays well above it. The result is recorded before the comparison, so the history keeps it.
+- On a pull request labelled `performance`, the `Compare with master` job compares the JMH results with the latest ones of `master` and fails the same way. It stores nothing and writes no comment, so pull requests from forks work too; the job summary lists every ratio. It is skipped until `master` has recorded a first result.
+- The Gitleaks numbers of the end-to-end job are not recorded: they are a reference, not this project's code.
 
 ## Code style
 
