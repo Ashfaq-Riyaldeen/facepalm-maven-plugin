@@ -117,8 +117,10 @@ otherwise the CLI exits with `2`.
 
 - **Files:** added, modified, copied and renamed files below `<directory>`, from
   `git diff --cached --diff-filter=ACMR`. Deleted files and submodules are not scanned.
-- **Content:** the staged version (`git cat-file blob` of the staged blob), not the working copy. A secret that was
-  staged and then removed from the file is still found; one only in an unstaged change is not.
+- **Content:** the staged version of the blob, not the working copy. A secret that was staged and then removed from
+  the file is still found; one only in an unstaged change is not.
+- **Git processes:** a fixed number, whatever the size of the commit: one `git cat-file --batch-check` for the sizes
+  and one `git cat-file --batch` process for the contents.
 - **Filters:** `--skip-dirs`, the binary filter, the size limit, inline markers and `.facepalmignore` apply as in a
   full scan. Findings are reported at the file's path and the line of the staged content.
 - **Nothing staged:** the scan passes with exit code `0`.

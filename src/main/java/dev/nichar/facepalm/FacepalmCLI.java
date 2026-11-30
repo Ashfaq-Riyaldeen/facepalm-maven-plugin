@@ -181,7 +181,8 @@ public class FacepalmCLI implements Callable<Integer> {
         log.info("Starting facepalm-maven-plugin " + version);
         // Listed before the scan starts: no Git or no repository is an error (exit 2), not an empty scan (#236).
         final var stagedFiles = staged ? StagedFiles.of(root()) : null;
-        try {
+        // Closing stops the git process that served the staged contents (#436); a null resource is skipped.
+        try (stagedFiles) {
             runner.run(root(), output(), stagedFiles);
             return EXIT_OK;
         } catch (ScanFailedException e) {
