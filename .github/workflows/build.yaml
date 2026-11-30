@@ -201,6 +201,21 @@ jobs:
       - name: Verify (unit tests and integration tests on Maven ${{ matrix.maven }})
         run: '"$BUILD_MVN" -B -ntp verify -Dits.maven.home="$TARGET_HOME"'
 
+      # Ubuntu JDK 17/current Maven is excluded above; exercise the hook on its JDK 21 entry.
+      - name: Setup Python for hook tests
+        if: matrix.maven == env.BUILD_MAVEN && (matrix.java == '17' || (matrix.os == 'ubuntu-26.04' && matrix.java == '21'))
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.13'
+
+      - name: Verify pre-commit hook
+        if: matrix.maven == env.BUILD_MAVEN && (matrix.java == '17' || (matrix.os == 'ubuntu-26.04' && matrix.java == '21'))
+        run: |
+          python -m pip install pre-commit==4.7.0
+          python -m pre_commit validate-manifest .pre-commit-hooks.yaml
+          python -m unittest discover -s src/test/python -v
+          python src/test/python/pre_commit_acceptance.py target/*-cli.jar
+
       # FacepalmMojoIT runs concurrently (#416), so the console output of the forked builds interleaves; each build's
       # own log is in its test directory.
       - name: Upload Integration Test Logs
