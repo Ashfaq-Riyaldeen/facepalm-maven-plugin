@@ -11,11 +11,17 @@
       and a full scan of the corpus. Time both scanners with hyperfine, measure peak RSS and the CLI's scan-only
       time, and write results.md, results.json and the hyperfine JSON files to <dir>. results.md is also appended
       to the job summary. benchmark.json holds Facepalm's numbers for the benchmark history (#247).
+  bench-e2e.py findings --jar <cli.jar> --corpus <corpus> --out <dir> [--baseline <file>] [--update]
+      Scan the corpus once in full and once as the hook scenario, and compare the findings with the committed
+      baseline (#440): speed work must not change a single result. Fails with a diff when they differ; --update
+      rewrites the baseline instead, for a change that alters results on purpose.
 
-Needs git, hyperfine and GNU time (/usr/bin/time). Uses only the Python standard library.
+The run command needs git, hyperfine and GNU time (/usr/bin/time); findings needs only git and Java. Uses only the
+Python standard library.
 """
 
 import argparse
+import difflib
 import json
 import os
 from pathlib import Path
@@ -59,6 +65,17 @@ MEMORY_RUNS = 5
 HOOK_FILES = 50
 HOOK_WARMUP = 3
 HOOK_RUNS = 20
+
+# Findings of the CLI on the corpus (#440), committed next to this directory.
+BASELINE = Path(__file__).resolve().parents[1] / "bench" / "findings-baseline.tsv"
+BASELINE_HEADER = """\
+# Findings of the CLI on the End-to-End corpus (#440): compared on every run of the "Findings on the Corpus" job of
+# bench.yaml, which fails when a single finding differs. When a change alters results on purpose (a new pattern, a
+# scoring fix), rewrite this file with `bench-e2e.py findings --update` and explain the diff in the pull request.
+# Columns: scenario, path, line, pattern, severity, score, risk, confidence, adjustments (risk/confidence).
+"""
+# Diff lines shown in the job summary; the log has the whole diff.
+SUMMARY_DIFF_LINES = 200
 
 
 def line(rng, index):
@@ -173,15 +190,18 @@ def megabytes(value):
 
 
 def git(directory, *args):
-    # No user configuration, signing or hooks of the runner may change the benchmark repository.
+    # No user configuration, signing or hooks of the runner may change the benchmark repository. No automatic gc or
+    # maintenance either: committing the whole project would start a detached `git gc --auto`, which keeps writing to
+    # .git while the scans run and while the temporary directory is removed.
     return subprocess.run(["git", "-C", str(directory), "-c", "user.name=Benchmark",
                            "-c", "user.email=benchmark@example.invalid", "-c", "commit.gpgsign=false",
-                           "-c", "core.hooksPath=/dev/null", *args], check=True, text=True,
-                          stdout=subprocess.PIPE).stdout
+                           "-c", "core.hooksPath=/dev/null", "-c", "gc.auto=0", "-c", "maintenance.auto=false",
+                           *args], check=True, text=True, stdout=subprocess.PIPE).stdout
 
 
 def hook_repository(corpus, directory):
-    """Commits the cloned project, then stages a mid-size change: HOOK_FILES Java files with a few new lines each."""
+    """Commits the cloned project, then stages a mid-size change: HOOK_FILES Java files with a few new lines each,
+    every tenth with a high-entropy value, so the hook scenario has findings to compare (#440)."""
     shutil.copytree(corpus / "spring-framework", directory)
     git(directory, "init", "-q")
     git(directory, "add", "-A")
@@ -189,9 +209,12 @@ def hook_repository(corpus, directory):
     sources = sorted(directory.rglob("*.java"))
     changed = sources[::len(sources) // HOOK_FILES][:HOOK_FILES]
     rng = random.Random(SEED)
-    for path in changed:
+    for number, path in enumerate(changed):
+        lines = [line(rng, index) for index in range(10)]
+        if number % 10 == 0:
+            lines.insert(5, token(rng))
         with path.open("a", encoding="utf-8") as stream:
-            stream.write("\n".join(line(rng, index) for index in range(10)) + "\n")
+            stream.write("\n".join(lines) + "\n")
     git(directory, "add", "--", *(str(path.relative_to(directory)) for path in changed))
     return len(changed), sum(path.stat().st_size for path in changed)
 
@@ -220,6 +243,65 @@ def measure(name, facepalm, leaks, reports, warmup, runs, out):
         "gitleaks": {"mean_seconds": wall["Gitleaks"]["mean"], "stddev_seconds": wall["Gitleaks"]["stddev"],
                      "peak_rss_bytes": statistics.median(gitleaks_rss)},
     }
+
+
+def findings(report, root, scenario):
+    """One sorted line per finding of a facepalm-findings.json: everything the public contract fixes (pattern name,
+    score, severity, adjustments), without the masked secret and the snippet, which would copy parts of the corpus's
+    fake keys into this repository."""
+    lines = []
+    for finding in json.loads(report.read_text(encoding="utf-8")):
+        path = Path(finding["fileAbsolutePath"]).resolve().relative_to(root.resolve()).as_posix()
+        adjustments = "; ".join(f"{adjustment['name']} {adjustment['risk']:+}/{adjustment['confidence']:+}"
+                                for adjustment in finding["adjustments"])
+        lines.append("\t".join((scenario, path, str(finding["lineNumber"]), finding["patternName"],
+                                finding["finalSeverity"], repr(finding["finalScore"]), str(finding["riskScore"]),
+                                str(finding["confidenceScore"]), adjustments)))
+    return sorted(lines)
+
+
+def check_findings(jar, corpus, out, baseline, update):
+    out.mkdir(parents=True, exist_ok=True)
+    cli = ["java", "-jar", str(jar), "--fail-on-error=false"]
+    # The log lists every finding; the comparison below shows what matters.
+    subprocess.run([*cli, "--output", str(out / "full-output"), str(corpus)], check=True, stdout=subprocess.DEVNULL)
+    lines = findings(out / "full-output" / "facepalm-findings.json", corpus, "full")
+    with tempfile.TemporaryDirectory(prefix="facepalm-hook-") as temporary:
+        repository = Path(temporary) / "repository"
+        hook_repository(corpus, repository)
+        subprocess.run([*cli, "--staged", "--output", str(out / "hook-output"), str(repository)], check=True,
+                       stdout=subprocess.DEVNULL)
+        lines += findings(out / "hook-output" / "facepalm-findings.json", repository, "hook")
+    # The same content as the baseline, so the uploaded file of a failed run can replace it as it is.
+    content = BASELINE_HEADER + "\n".join(lines) + "\n"
+    (out / "findings.tsv").write_text(content, encoding="utf-8")
+    counts = f"{sum(line.startswith('full') for line in lines)} in the full scan, " \
+             f"{sum(line.startswith('hook') for line in lines)} in the hook scenario"
+    if update:
+        baseline.write_text(content, encoding="utf-8")
+        print(f"Wrote {baseline}: {counts}.")
+        return
+    expected = [text for text in baseline.read_text(encoding="utf-8").splitlines()
+                if text and not text.startswith("#")]
+    if lines == expected:
+        report = f"## Findings on the corpus\n\nIdentical to the baseline: {counts}.\n"
+        status = 0
+    else:
+        diff = list(difflib.unified_diff(expected, lines, "baseline", "this run", lineterm="", n=0))
+        print("\n".join(diff))
+        shown = "\n".join(diff[:SUMMARY_DIFF_LINES])
+        more = f"\n\n{len(diff) - SUMMARY_DIFF_LINES} more lines in the log." if len(diff) > SUMMARY_DIFF_LINES else ""
+        report = (f"## Findings on the corpus\n\nThe findings differ from `.github/bench/findings-baseline.tsv` "
+                  f"({counts}). If the change is intended, rewrite the baseline with `bench-e2e.py findings "
+                  f"--update` and explain the diff in the pull request.\n\n```diff\n{shown}\n```{more}\n")
+        status = 1
+    print(report)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as stream:
+            stream.write(report)
+    if status:
+        sys.exit(status)
 
 
 def run(jar, gitleaks, corpus, out):
@@ -335,9 +417,18 @@ def main():
     measure.add_argument("--gitleaks", type=Path, required=True)
     measure.add_argument("--corpus", type=Path, required=True)
     measure.add_argument("--out", type=Path, required=True)
+    compare = commands.add_parser("findings")
+    compare.add_argument("--jar", type=Path, required=True)
+    compare.add_argument("--corpus", type=Path, required=True)
+    compare.add_argument("--out", type=Path, required=True)
+    compare.add_argument("--baseline", type=Path, default=BASELINE)
+    compare.add_argument("--update", action="store_true", help="rewrite the baseline instead of comparing")
     args = parser.parse_args()
     if args.command == "prepare":
         prepare(args.corpus.resolve())
+    elif args.command == "findings":
+        check_findings(args.jar.resolve(), args.corpus.resolve(), args.out.resolve(), args.baseline.resolve(),
+                       args.update)
     else:
         run(args.jar.resolve(), args.gitleaks.resolve(), args.corpus.resolve(), args.out.resolve())
 

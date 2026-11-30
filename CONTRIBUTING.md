@@ -144,6 +144,7 @@ JMH microbenchmarks measure how fast the engine's hot paths are and how much mem
 |---|---|
 | `PatternBenchmark.allPatternsOnAllLines` | Every single-line built-in pattern on every corpus line: the raw cost of the regexes. |
 | `ExtractorBenchmark.extract` | `RegexSecretExtractor` on a 200-line file: matching, snippet masking, deduplication. |
+| `ExtractorBenchmark.extractSparse` | The same on lines without any word a pattern looks for, as most real code is. A keyword pre-filter shows its gain here; the lines of `extract` are dense with such words. |
 | `EvaluatorBenchmark.evaluate` | Each evaluator (one result per `evaluator` parameter) on the findings of a 200-line file. |
 | `ScannerEngineBenchmark.scan` | A full scan of a generated project of 200 files x 50 lines on one thread: discovery, `.gitignore`, reading, extraction, evaluation, post-processing. |
 
@@ -165,7 +166,8 @@ The run fails, and with it `mvn -P bench verify` and the `Benchmarks` workflow, 
 - a benchmark throws, in setup or in the measured method. JMH runs with `-foe true` (fail on error), so the error fails the build instead of skipping the benchmark. The setup checks its own assumptions too: `EvaluatorBenchmark` fails if an evaluator is renamed or removed (update its `@Param` list) or if the corpus produces no findings;
 - without `-DskipTests`: a unit or integration test or a quality gate fails, because the benchmarks run only after them;
 - in the workflow only: no `target/jmh-result.json` is written (the upload step requires it), or the job exceeds its 30-minute timeout;
-- in the workflow only: a result is more than 1.5 times the previous one (see [History and alerts](#history-and-alerts)).
+- in the workflow only: a result is more than 1.5 times the previous one (see [History and alerts](#history-and-alerts));
+- in the workflow only: the findings on the end-to-end corpus differ from the baseline (see [Findings on the corpus](#findings-on-the-corpus)).
 
 Locally they do **not** fail when a change is slower or allocates more. In the workflow only a large regression fails; a smaller one shows in the comparison table of the job summary and in the chart. The workflow is not a required check.
 
@@ -180,6 +182,22 @@ Locally they do **not** fail when a change is slower or allocates more. In the w
 - A result more than 1.5 times the previous one (of an earlier commit) fails the job. Runner noise is 10-20% and the runner hardware varies, so the threshold stays well above it. The result is recorded before the comparison, so the history keeps it.
 - On a pull request labelled `performance`, the `Compare with master` job compares the JMH results with the latest ones of `master` and fails the same way. It stores nothing and writes no comment, so pull requests from forks work too; the job summary lists every ratio. It is skipped until `master` has recorded a first result.
 - The Gitleaks numbers of the end-to-end job are not recorded: they are a reference, not this project's code.
+
+### Findings on the corpus
+
+Speed work must not change a single result: pattern names, scores and severities are the public contract. The `Findings on the Corpus` job of the `Benchmarks` workflow scans the fixed end-to-end corpus (spring-framework `v7.0.0` plus generated files) once in full and once as the pre-commit hook scenario, and compares the findings with `.github/bench/findings-baseline.tsv`.
+
+- **Baseline:** one sorted line per finding: scenario, path, line, pattern, severity, score, risk, confidence and adjustments. The masked secret and the snippet are left out, so no part of the corpus's fake keys lands in this repository.
+- **When:** weekly, on manual dispatch, and on pull requests labelled `performance` (a few minutes, without the timing runs).
+- **Failure:** any difference fails the job; the job summary shows the diff, and the `findings` artifact holds the findings of the run.
+- **Intended changes** (a new pattern, a scoring fix): replace the baseline with the `findings` artifact of the failed run, or rewrite it locally, and explain the diff in the pull request:
+
+  ```bash
+  mvn -B package -DskipTests
+  python3 .github/scripts/bench-e2e.py prepare /tmp/facepalm-corpus
+  python3 .github/scripts/bench-e2e.py findings --jar target/facepalm-maven-plugin-0.0.0-SNAPSHOT-cli.jar \
+    --corpus /tmp/facepalm-corpus --out target/bench-findings --update
+  ```
 
 ## Code style
 

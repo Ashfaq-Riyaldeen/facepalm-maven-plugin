@@ -4,6 +4,8 @@ name: Benchmarks
 # pre-commit hook on a mid-size staged commit, and a full scan of a large repository.
 # The history of master's results is kept on the benchmark-data branch and published as a chart under /benchmarks on the
 # site (#247); a result more than 1.5 times the previous one fails the run, on master and on labelled pull requests.
+# "Findings on the Corpus" (#440) fails when the findings on the end-to-end corpus differ from the committed baseline,
+# so speed work cannot change a single result unnoticed.
 # Not a required check: the numbers are for comparison, not a gate.
 on:
   workflow_dispatch: # Manual trigger.
@@ -254,3 +256,56 @@ jobs:
           alert-threshold: '150%'
           fail-on-alert: true
           summary-always: true
+
+  # Findings on the end-to-end corpus against .github/bench/findings-baseline.tsv (#440): pattern names, scores and
+  # severities are the public contract, and the corpus is fixed, so any difference is a change in results. Runs on pull
+  # requests labelled "performance" too, but without the timing runs (a few minutes).
+  findings:
+    name: Findings on the Corpus
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'performance')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20 # Normally about 5 min
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # Nothing is pushed; keep the token out of .git/config.
+
+      - name: Setup Java 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'maven'
+
+      # The cli jar (#234), built from the checked-out commit; tests run in the CI workflow.
+      - name: Build CLI
+        run: mvn -B -ntp package -DskipTests
+
+      # The same corpus and key as the end-to-end job. Pull requests restore it from master.
+      - name: Cache Corpus
+        id: corpus
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/corpus
+          key: bench-e2e-corpus-${{ hashFiles('.github/scripts/bench-e2e.py') }}
+
+      - name: Prepare Corpus
+        if: steps.corpus.outputs.cache-hit != 'true'
+        run: python3 .github/scripts/bench-e2e.py prepare "$RUNNER_TEMP/corpus"
+
+      - name: Compare Findings with the Baseline
+        run: |
+          set -euo pipefail
+          jars=(target/*-cli.jar)
+          python3 .github/scripts/bench-e2e.py findings --jar "${jars[0]}" --corpus "$RUNNER_TEMP/corpus" \
+            --out target/bench-findings
+
+      # The normalized findings of this run, to replace the baseline with when the change is intended.
+      - name: Upload Findings
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: findings
+          path: target/bench-findings/findings.tsv
+          if-no-files-found: ignore
