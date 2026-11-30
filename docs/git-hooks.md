@@ -147,9 +147,10 @@ No Maven or Docker installation is needed, and scanning sends no source files to
 
 The versioned cache is under `PRE_COMMIT_HOME/facepalm/<cli-version>` when set, otherwise
 `$XDG_CACHE_HOME/pre-commit/facepalm/<cli-version>` or `~/.cache/pre-commit/facepalm/<cli-version>`. Every run checks the cached jar's
-checksum. After the first download it works offline. An incomplete or corrupt cache blocks the scan; remove only
-the version directory printed in the error and retry. A missing release, download failure or missing Java also
-blocks the scan. The wrapper returns `2` for setup failures and preserves the CLI's exit codes.
+checksum. After the first download it works offline. An interrupted download that left a jar without its checksum
+is downloaded again automatically. A completed cache with a missing jar, invalid checksum or mismatched content
+blocks the scan; remove only the version directory printed in the error and retry. A missing release, download failure
+or missing Java also blocks the scan. The wrapper returns `2` for setup failures and preserves the CLI's exit codes.
 
 Reports go to a temporary directory removed after the run, unless `args` supplies `--output`. The hook runs once
 even with an empty index. It always scans staged content: `--all-files`, `--files`, and pre-commit filename filters

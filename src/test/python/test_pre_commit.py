@@ -46,7 +46,7 @@ class WrapperTest(unittest.TestCase):
         with patch.object(hook, "download", side_effect=AssertionError("network used")):
             self.assertEqual(hook.cli_jar(VERSION), jar)
 
-    def test_corrupt_or_incomplete_cache_is_never_used(self):
+    def test_corrupt_or_missing_committed_jar_is_never_used(self):
         jar = self.acquire()
         jar.write_bytes(b"corrupted")
         with self.assertRaisesRegex(ValueError, "invalid CLI cache"):
@@ -54,6 +54,58 @@ class WrapperTest(unittest.TestCase):
         jar.unlink()
         with self.assertRaisesRegex(ValueError, "invalid CLI cache"):
             hook.cli_jar(VERSION)
+
+    def test_cache_environment_precedence_and_empty_fallbacks(self):
+        home = Path(self.temporary.name) / "home"
+        explicit = Path(self.temporary.name) / "explicit"
+        xdg = Path(self.temporary.name) / "xdg"
+        cases = [
+            ({}, home / ".cache" / "pre-commit"),
+            ({"XDG_CACHE_HOME": ""}, home / ".cache" / "pre-commit"),
+            ({"PRE_COMMIT_HOME": "", "XDG_CACHE_HOME": ""}, home / ".cache" / "pre-commit"),
+            ({"PRE_COMMIT_HOME": "", "XDG_CACHE_HOME": str(xdg)}, xdg / "pre-commit"),
+            ({"XDG_CACHE_HOME": str(xdg)}, xdg / "pre-commit"),
+            ({"PRE_COMMIT_HOME": str(explicit), "XDG_CACHE_HOME": str(xdg)}, explicit),
+            ({"PRE_COMMIT_HOME": str(explicit), "XDG_CACHE_HOME": ""}, explicit),
+        ]
+        for environment, expected in cases:
+            with self.subTest(environment=environment), patch.dict(os.environ, environment, clear=True), patch.object(
+                    hook.Path, "home", return_value=home):
+                result = hook.cache_directory(VERSION)
+                self.assertEqual(result, expected / "facepalm" / VERSION)
+                self.assertTrue(result.is_absolute())
+
+    def test_jar_without_checksum_is_downloaded_again_and_reused_offline(self):
+        cache = hook.cache_directory(VERSION)
+        cache.mkdir(parents=True)
+        jar = cache / NAME
+        jar.write_bytes(b"interrupted download")
+        self.assertEqual(self.acquire(), jar)
+        self.assertEqual(jar.read_bytes(), b"test jar bytes")
+        self.assertEqual(hook.digest(jar), hook.checksum((cache / (NAME + ".sha256")).read_text("ascii")))
+        with patch.object(hook, "download", side_effect=AssertionError("network used")):
+            self.assertEqual(hook.cli_jar(VERSION), jar)
+
+    def test_two_first_runs_can_interleave_during_cache_publication(self):
+        replace = os.replace
+        second_results = []
+        first_publication = True
+
+        def interleave(source, destination):
+            nonlocal first_publication
+            replace(source, destination)
+            if first_publication:
+                first_publication = False
+                # Pause the first run just after its first publication and run a second lookup.
+                second_results.append(hook.cli_jar(VERSION))
+
+        with patch.object(hook, "download", side_effect=self.download), patch.object(
+                hook.os, "replace", side_effect=interleave):
+            jar = hook.cli_jar(VERSION)
+        self.assertEqual(second_results, [jar])
+        self.assertEqual(jar.read_bytes(), b"test jar bytes")
+        sha = jar.with_name(jar.name + ".sha256")
+        self.assertEqual(hook.digest(jar), hook.checksum(sha.read_text("ascii")))
 
     def test_invalid_checksum_or_failed_download_does_not_publish_cache(self):
         for failure in (ValueError("bad checksum"), OSError("interrupted")):

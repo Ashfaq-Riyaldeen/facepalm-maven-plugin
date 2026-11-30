@@ -20,7 +20,7 @@ CENTRAL_URL = "https://repo.maven.apache.org/maven2/dev/nichar/facepalm-maven-pl
 def cache_directory(version):
     home = os.environ.get("PRE_COMMIT_HOME")
     if not home:
-        home = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "pre-commit"
+        home = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "pre-commit"
     return Path(home) / "facepalm" / version
 
 
@@ -58,7 +58,8 @@ def cli_jar(version):
     base_url = f"{CENTRAL_URL}/{version}"
     jar = cache / name
     sha = cache / (name + ".sha256")
-    if jar.exists() or sha.exists():
+    # The checksum is published last: a jar alone is an unfinished download.
+    if sha.exists():
         try:
             if not jar.is_file() or not sha.is_file() or digest(jar) != checksum(sha.read_text("ascii")):
                 raise ValueError("missing or mismatched cache files")
@@ -76,8 +77,8 @@ def cli_jar(version):
         download(f"{base_url}/{jar.name}", staged_jar, base_url)
         if digest(staged_jar) != expected:
             raise ValueError("CLI SHA-256 mismatch; download was not cached or executed")
-        os.replace(staged_sha, sha)
         os.replace(staged_jar, jar)
+        os.replace(staged_sha, sha)
     return jar
 
 
