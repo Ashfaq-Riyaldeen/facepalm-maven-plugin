@@ -1,6 +1,8 @@
 name: Benchmarks
 
-# JMH microbenchmarks of the engine's hot paths (#245). Not a required check: the numbers are for comparison, not a gate.
+# JMH microbenchmarks of the engine's hot paths (#245) and end-to-end scans compared with Gitleaks (#246): a
+# pre-commit hook on a mid-size staged commit, and a full scan of a large repository.
+# Not a required check: the numbers are for comparison, not a gate.
 on:
   workflow_dispatch: # Manual trigger.
   schedule:
@@ -50,4 +52,79 @@ jobs:
         with:
           name: jmh-result
           path: target/jmh-result.json
+          if-no-files-found: error
+
+  end-to-end:
+    name: End-to-End Scan vs Gitleaks
+    # Weekly and on demand; not on pull requests, the "performance" label starts only the JMH job.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45 # Normally about 10 min
+    env:
+      GITLEAKS_VERSION: '8.30.1'
+      # sha256 of gitleaks_<version>_linux_x64.tar.gz, from the release's gitleaks_<version>_checksums.txt.
+      GITLEAKS_SHA256: '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # Nothing is pushed; keep the token out of .git/config.
+
+      - name: Setup Java 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'maven'
+
+      - name: Install hyperfine and GNU time
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q hyperfine time
+
+      - name: Install Gitleaks ${{ env.GITLEAKS_VERSION }}
+        run: |
+          set -euo pipefail
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$archive"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/gitleaks" gitleaks
+
+      # The cli jar (#234), built from the checked-out commit; tests run in the CI workflow.
+      - name: Build CLI
+        run: mvn -B -ntp package -DskipTests
+
+      # Nothing from the corpus is executed: the scanners only read it, so a stale or tampered cache could skew the
+      # numbers but not the runner. The key changes whenever the script, and with it the corpus, changes.
+      - name: Cache Corpus
+        id: corpus
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/corpus
+          key: bench-e2e-corpus-${{ hashFiles('.github/scripts/bench-e2e.py') }}
+
+      - name: Prepare Corpus
+        if: steps.corpus.outputs.cache-hit != 'true'
+        run: python3 .github/scripts/bench-e2e.py prepare "$RUNNER_TEMP/corpus"
+
+      - name: Run End-to-End Benchmark
+        run: |
+          set -euo pipefail
+          jars=(target/*-cli.jar)
+          python3 .github/scripts/bench-e2e.py run --jar "${jars[0]}" --gitleaks "$RUNNER_TEMP/gitleaks/gitleaks" \
+            --corpus "$RUNNER_TEMP/corpus" --out target/bench-e2e
+
+      # results.md (also in the job summary), results.json and the raw hyperfine JSON.
+      - name: Upload results
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-result
+          path: |
+            target/bench-e2e/results.md
+            target/bench-e2e/results.json
+            target/bench-e2e/hyperfine-hook.json
+            target/bench-e2e/hyperfine-full.json
           if-no-files-found: error
