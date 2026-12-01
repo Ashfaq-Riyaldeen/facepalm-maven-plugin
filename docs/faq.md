@@ -97,7 +97,7 @@ What keeps the scan short:
 - **Sisu Indexing**: Fast dependency injection and component discovery.
 
 ### Memory usage
-Facepalm reads files into memory to perform regex matching. To prevent Out-Of-Memory (OOM) errors, it has a default `maxFileSizeBytes` limit (5MB). Large log files or datasets are automatically skipped. In the benchmark above the CLI peaked at 228 MB of resident memory in the hook and at 796 MB on the full scan, with the JVM's default heap limit of a quarter of the RAM; part of that is heap the JVM reserves and collects lazily.
+Facepalm reads files into memory to perform regex matching. To prevent Out-Of-Memory (OOM) errors, it has a default `maxFileSizeBytes` limit (5MB). Large log files or datasets are automatically skipped. The files being scanned share half of the maximum heap: with a small heap or many threads, large files are scanned one after another instead of running out of memory. If a file still cannot be scanned, the build fails (`failOnScanError`, on by default); with `failOnScanError=false` (`--fail-on-scan-error=false`) the scan logs a warning and continues. In the benchmark above the CLI peaked at 228 MB of resident memory in the hook and at 796 MB on the full scan, with the JVM's default heap limit of a quarter of the RAM; part of that is heap the JVM reserves and collects lazily.
 
 ---
 

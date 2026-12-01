@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 class EngineConfigTest {
 
     @Test
-    void existing_constructor_preserves_options_and_defaults_to_non_strict_scans() {
+    void existing_constructor_preserves_options_and_defaults_to_strict_scans() {
         final var config = new EngineConfig(2, 1024, ".*\\.bin", Set.of("logs"), false, true, true, false);
 
         assertThat(config.getThreads()).isEqualTo(2);
@@ -30,7 +30,7 @@ class EngineConfigTest {
         assertThat(config.isShowProcessed()).isTrue();
         assertThat(config.isShowSkipped()).isTrue();
         assertThat(config.isSuppressions()).isFalse();
-        assertThat(config.isFailOnScanError()).isFalse();
+        assertThat(config.isFailOnScanError()).isTrue();
     }
 
     @Test

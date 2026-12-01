@@ -6,6 +6,7 @@
 package dev.nichar.facepalm.engine;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -101,7 +102,8 @@ class GitIgnoreServiceTest {
     }
 
     /**
-     * An unreadable directory must not stop other {@code .gitignore} files from being loaded (issue #64).
+     * An unreadable directory must not stop other {@code .gitignore} files from being loaded (issue #64). It fails the
+     * scan by default (#17), after the findings are written.
      */
     @Test
     void unreadable_directory_does_not_stop_gitignore_loading(@TempDir final Path tempDir) throws Exception {
@@ -112,8 +114,11 @@ class GitIgnoreServiceTest {
         try {
             Assumptions.assumeFalse(Files.isReadable(locked), "Running with privileges that ignore permissions");
 
-            final var findings = scan(root, tempDir);
+            final var output = tempDir.resolve("out");
+            assertThatThrownBy(() -> TestContainer.create(config()).getInstance(FacepalmRunner.class).run(root, output,
+                "test")).isInstanceOf(ScanFailedException.class).hasMessageContaining("pgdata");
 
+            final var findings = findings(output);
             assertThat(risk(findings, "conf/secrets.properties"))
                 .isEqualTo(risk(findings, "conf/app.properties") - EXPOSURE_DISCOUNT);
         } finally {
@@ -322,6 +327,13 @@ class GitIgnoreServiceTest {
     private static List<Map<String, Object>> scan(final Path root, final Path tempDir) throws Exception {
         final var output = tempDir.resolve("out");
         TestContainer.create(config()).getInstance(FacepalmRunner.class).run(root, output, "test");
+        return findings(output);
+    }
+
+    /**
+     * The findings written to {@code facepalm-findings.json} in the output directory.
+     */
+    private static List<Map<String, Object>> findings(final Path output) throws IOException {
         return new ObjectMapper().readValue(output.resolve("facepalm-findings.json").toFile(),
             new TypeReference<List<Map<String, Object>>>() {
             });

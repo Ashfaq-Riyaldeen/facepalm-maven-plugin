@@ -92,6 +92,7 @@ line as in Maven.
 | `--warning-threshold <score>` | `warningThreshold` | `40` |
 | `--fail-on-error[=<true\|false>]` | `failOnError` | `true` |
 | `--fail-on-warnings[=<true\|false>]` | `failOnWarnings` | `false` |
+| `--fail-on-scan-error[=<true\|false>]` | `failOnScanError` | `true` |
 | `--show-scoring[=<true\|false>]` | `showScoring` | `false` |
 | `--show-details[=<true\|false>]` | `showDetails` | `false` |
 | `--show-processed[=<true\|false>]` | `showProcessed` | `false` |
@@ -130,7 +131,7 @@ otherwise the CLI exits with `2`.
 | Code | Meaning |
 |---|---|
 | `0` | No finding fails the scan. Findings below the thresholds, or not failing under `--fail-on-error` / `--fail-on-warnings`, are logged only. |
-| `1` | Findings fail the scan, by the same rules as `failOnError` and `failOnWarnings` in Maven. |
+| `1` | Findings fail the scan, by the same rules as `failOnError` and `failOnWarnings` in Maven, or a file could not be read or analyzed or a directory could not be visited (unless `--fail-on-scan-error=false`). |
 | `2` | Invalid arguments (the usage is printed), or the scan could not run, for example because of an invalid `--skip-binary-regex`, an unwritable output directory, or `--staged` without `git` or outside a Git repository. Only `--debug` prints the stack trace. |
 
 ## Running from an IDE

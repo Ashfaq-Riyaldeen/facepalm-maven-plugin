@@ -172,15 +172,16 @@ public class ScannerEngine {
         final var skipBinary = Pattern.compile(engineConfig.getSkipBinaryRegex(), Pattern.CASE_INSENSITIVE
             | Pattern.UNICODE_CASE);
 
-        final List<Path> candidates = new ArrayList<>();
+        final List<Candidate> candidates = new ArrayList<>();
         // Walk the filesystem, or take the staged files, and identify candidate files.
         final var discoveredPaths = staged == null ? discover(root, failedPaths) : stagedPaths(root, staged);
         log.info("Discovered " + discoveredPaths.size() + (staged == null ? " files..." : " staged files..."));
         for (final var path : discoveredPaths) {
             stats.recordDiscovery();
-            if (shouldScan(path, skipBinary, staged, failedPaths)) {
+            final var size = scanSize(path, skipBinary, staged, failedPaths);
+            if (size >= 0) {
                 // Counted as scanned in processFile, once the file has been analysed.
-                candidates.add(path);
+                candidates.add(new Candidate(path, size));
             }
         }
 
@@ -223,23 +224,32 @@ public class ScannerEngine {
     }
 
     /**
+     * A file that qualifies for scanning, with its size (on disk, or of its staged content).
+     */
+    private record Candidate(Path path, long size) {
+    }
+
+    /**
      * Runs the file tasks on a thread pool and collects their findings.
      */
     @Nonnull
     private List<Finding> runTasks(@Nonnull final Path root,
-                                   @Nonnull final List<Path> candidates,
+                                   @Nonnull final List<Candidate> candidates,
                                    @Nullable final StagedFiles staged,
                                    final int threads,
                                    @Nonnull final Set<Path> failedPaths)
             throws InterruptedException {
 
+        // The files in flight share half of the heap, whatever the number of threads (#17).
+        final var budget = MemoryBudget.forHeap(Runtime.getRuntime().maxMemory());
         // Initialize thread pool for parallel processing.
         final var executor = Executors.newFixedThreadPool(threads);
         try {
             final CompletionService<List<Finding>> service = new ExecutorCompletionService<>(executor);
             final Map<Future<List<Finding>>, Path> pendingPaths = new HashMap<>();
-            for (final var path : candidates) {
-                pendingPaths.put(service.submit(() -> processFile(root, path, staged, failedPaths)), path);
+            for (final var candidate : candidates) {
+                pendingPaths.put(service.submit(() -> processFile(root, candidate, staged, budget, failedPaths)),
+                    candidate.path());
             }
 
             final List<Finding> allFindings = new ArrayList<>();
@@ -250,7 +260,12 @@ public class ScannerEngine {
                     allFindings.addAll(completed.get());
                 } catch (ExecutionException e) {
                     // processFile handles its own failures; this only covers errors such as OutOfMemoryError.
-                    log.warn("Error processing file " + path + ": " + e.getCause(), e.getCause());
+                    if (e.getCause() instanceof OutOfMemoryError) {
+                        log.warn("Not enough memory to scan " + path + ": raise the maximum heap (-Xmx, MAVEN_OPTS), "
+                            + "or lower threads or maxFileSizeBytes. The build fails unless failOnScanError is false.");
+                    } else {
+                        log.warn("Error processing file " + path + ": " + e.getCause(), e.getCause());
+                    }
                     recordFailure(path, ExclusionReason.PROCESSING_ERROR, failedPaths);
                 }
             }
@@ -393,11 +408,13 @@ public class ScannerEngine {
 
     /**
      * Checks if a file qualifies for scanning based on size and type.
+     *
+     * @return The size of the file, or {@code -1} if it does not qualify.
      */
-    private boolean shouldScan(@Nonnull final Path path,
-                               @Nonnull final Pattern skipBinary,
-                               @Nullable final StagedFiles staged,
-                               @Nonnull final Set<Path> failedPaths) {
+    private long scanSize(@Nonnull final Path path,
+                          @Nonnull final Pattern skipBinary,
+                          @Nullable final StagedFiles staged,
+                          @Nonnull final Set<Path> failedPaths) {
         final var engineConfig = context.getEngine();
 
         // The suppression file lists suppressions, not content: its value entries would otherwise be found in it.
@@ -406,7 +423,7 @@ public class ScannerEngine {
                 log.debug("Skipping suppression file: " + path);
             }
             stats.recordExclusion(ExclusionReason.SUPPRESSION_FILE);
-            return false;
+            return -1;
         }
 
         final var fileName = Objects.toString(path.getFileName(), "");
@@ -416,24 +433,43 @@ public class ScannerEngine {
                 log.debug("Skipping binary file: " + path);
             }
             stats.recordExclusion(ExclusionReason.BINARY_FILE);
-            return false;
+            return -1;
         }
 
         try {
             // Skip large files to prevent OOM during regex matching.
-            if ((staged == null ? Files.size(path) : staged.size(path)) > engineConfig.getMaxFileSizeBytes()) {
+            final var size = staged == null ? Files.size(path) : staged.size(path);
+            if (size > engineConfig.getMaxFileSizeBytes()) {
                 if (engineConfig.isShowSkipped()) {
                     log.debug("Skipping large file: " + path);
                 }
                 stats.recordExclusion(ExclusionReason.SIZE_EXCEEDED);
-                return false;
+                return -1;
             }
+            return size;
         } catch (IOException e) {
             log.error("Could not determine size for: " + path);
             recordFailure(path, ExclusionReason.IO_ERROR, failedPaths);
-            return false;
+            return -1;
         }
-        return true;
+    }
+
+    /**
+     * Executes the extraction, evaluation, and post-processing pipeline for a single file, within the memory budget.
+     */
+    @Nonnull
+    private List<Finding> processFile(@Nonnull final Path root,
+                                      @Nonnull final Candidate candidate,
+                                      @Nullable final StagedFiles staged,
+                                      @Nonnull final MemoryBudget budget,
+                                      @Nonnull final Set<Path> failedPaths) throws InterruptedException {
+        // Reserved before the file is read, released when its findings are done, also on OutOfMemoryError (#17).
+        final var reserved = budget.acquire(candidate.size());
+        try {
+            return processFile(root, candidate.path(), staged, failedPaths);
+        } finally {
+            budget.release(reserved);
+        }
     }
 
     /**
@@ -450,7 +486,8 @@ public class ScannerEngine {
             log.debug("Processing file: " + path);
         }
         try {
-            // Load file into memory, or its staged content (#236). Protected by size limits in shouldScan().
+            // Load file into memory, or its staged content (#236). Protected by the size limit in scanSize() and the
+            // memory budget (#17).
             final var bytes = staged == null ? Files.readAllBytes(path) : staged.read(path);
             final var content = TextDecoder.decode(bytes);
             if (content == null) {

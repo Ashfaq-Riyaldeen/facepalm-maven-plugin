@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -86,6 +87,28 @@ class FacepalmCliIT {
     }
 
     /**
+     * #17: a file in flight needs several times its size in heap. Eight threads on eight files just below the 5 MB size
+     * limit needed far more than a 96 MB heap: files failed with {@code OutOfMemoryError}, were skipped with a
+     * warning, and the scan passed. The memory budget scans them one after another instead, so all are scanned, and
+     * {@code --fail-on-scan-error} would turn a file that still fails into exit code 1.
+     */
+    @Test
+    void large_files_with_a_small_heap_are_all_scanned(@TempDir final Path project, @TempDir final Path output)
+            throws Exception {
+        final var line = "order value item total count name user data index state\n";
+        final var content = line.repeat(4_900_000 / line.length());
+        for (int i = 0; i < 8; i++) {
+            Files.writeString(project.resolve("large" + i + ".log"), content);
+        }
+
+        final var result = java(List.of("-Xmx96m"), "--threads", "8", "--fail-on-scan-error", "--output",
+            output.toString(), project.toString());
+
+        assertThat(result.exitCode()).as(result.out()).isZero();
+        assertThat(result.out()).doesNotContain("OutOfMemoryError", "Not enough memory").contains("Scanned 8 files");
+    }
+
+    /**
      * Directory of an integration test fixture, as copied to the test classes.
      */
     private static Path fixture(final String name) throws URISyntaxException {
@@ -121,10 +144,19 @@ class FacepalmCliIT {
      * Runs {@code java -jar <cli jar> <args>} with the JRE running the tests.
      */
     private static Result java(final String... args) throws IOException, InterruptedException {
+        return java(List.of(), args);
+    }
+
+    /**
+     * Runs {@code java <jvm options> -jar <cli jar> <args>} with the JRE running the tests.
+     */
+    private static Result java(final List<String> jvmOptions, final String... args)
+            throws IOException, InterruptedException {
         final var jar = Path.of(Objects.requireNonNull(System.getProperty("facepalm.cli.jar"), "facepalm.cli.jar"));
         assertThat(jar).exists();
         final var command = new ArrayList<String>();
         command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
+        command.addAll(jvmOptions);
         // Plain text: picocli detects ANSI support per platform.
         command.add("-Dpicocli.ansi=false");
         command.add("-jar");

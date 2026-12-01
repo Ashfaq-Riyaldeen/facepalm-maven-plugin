@@ -165,6 +165,7 @@ class FacepalmCLITest {
         assertThat(String.valueOf(scoring.isShowDetails())).isEqualTo(mojoDefault("showDetails"));
         assertThat(String.valueOf(scoring.isFailOnError())).isEqualTo(mojoDefault("failOnError"));
         assertThat(String.valueOf(scoring.isFailOnWarnings())).isEqualTo(mojoDefault("failOnWarnings"));
+        assertThat(String.valueOf(engine.isFailOnScanError())).isEqualTo(mojoDefault("failOnScanError"));
         // Not set, as in Maven: the CPU count, the default skip directories, and no useDefaultSkipDirs.
         assertThat(engine.getThreads()).isEqualTo(Runtime.getRuntime().availableProcessors());
         assertThat(engine.getUseDefaultSkipDirs()).isNull();
@@ -176,7 +177,8 @@ class FacepalmCLITest {
         final var config = parse("--threads", "3", "--max-file-size-bytes", "1024", "--skip-binary-regex", ".*\\.bin",
             "--skip-dirs", " logs, tmp,,logs ", "--use-default-skip-dirs", "--show-scoring", "--show-details=true",
             "--suppressions=false", "--scoring-strategy", "average", "--error-threshold", "90",
-            "--warning-threshold", "50", "--fail-on-error=false", "--fail-on-warnings").config();
+            "--warning-threshold", "50", "--fail-on-error=false", "--fail-on-warnings", "--fail-on-scan-error")
+                .config();
         final var engine = config.getEngine();
         final var scoring = config.getScoring();
 
@@ -194,6 +196,25 @@ class FacepalmCLITest {
         assertThat(scoring.isShowDetails()).isTrue();
         assertThat(scoring.isFailOnError()).isFalse();
         assertThat(scoring.isFailOnWarnings()).isTrue();
+        assertThat(engine.isFailOnScanError()).isTrue();
+    }
+
+    /**
+     * A boolean option without a value means {@code true}, also when its default is {@code true}: picocli set such a
+     * flag to the opposite of its default, so {@code --fail-on-error} alone turned failing off (#17).
+     */
+    @Test
+    void boolean_options_without_a_value_mean_true() {
+        final var config = parse("--fail-on-error", "--suppressions", "--fail-on-scan-error", "--fail-on-warnings",
+            "--use-default-skip-dirs", "--show-scoring").config();
+
+        assertThat(config.getScoring().isFailOnError()).isTrue();
+        assertThat(config.getEngine().isSuppressions()).isTrue();
+        assertThat(config.getEngine().isFailOnScanError()).isTrue();
+        assertThat(config.getScoring().isFailOnWarnings()).isTrue();
+        assertThat(config.getEngine().getUseDefaultSkipDirs()).isTrue();
+        assertThat(config.getScoring().isShowScoring()).isTrue();
+        assertThat(parse("--fail-on-scan-error=false").config().getEngine().isFailOnScanError()).isFalse();
     }
 
     @Test

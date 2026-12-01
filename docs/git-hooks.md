@@ -95,8 +95,10 @@ scanned. `--output` keeps the reports out of the working tree.
   staged and then removed from the working copy still blocks the commit; a secret only in an unstaged change or an
   untracked file does not. Deleted files and submodules are not scanned, and `skipDirs`, the binary filter, the size
   limit and suppressions apply as in a full scan.
-- **Exit codes:** `1` means findings fail the scan, `2` that it could not run, for example outside a Git repository
-  (see [Command Line](cli.md#exit-codes)). The CLI takes the goal's parameters as options, such as `--fail-on-warnings`.
+- **Exit codes:** `1` means findings fail the scan, or a file could not be scanned (so a hook never passes a commit
+  it could not check; `--fail-on-scan-error=false` turns that off), `2` that it could not run, for example outside a
+  Git repository (see [Command Line](cli.md#exit-codes)). The CLI takes the goal's parameters as options, such as
+  `--fail-on-warnings`.
 
 ------------------------------------------------------------------------
 

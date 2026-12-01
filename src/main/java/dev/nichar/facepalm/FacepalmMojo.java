@@ -161,9 +161,10 @@ public class FacepalmMojo extends AbstractMojo {
     private boolean failOnWarnings;
 
     /**
-     * Fail the build if any path could not be read or processed during the scan.
+     * Fail the build if any path could not be read or processed during the scan. On by default (#17); set it to
+     * {@code false} to log a warning and continue instead.
      */
-    @Parameter(property = "failOnScanError", defaultValue = "false")
+    @Parameter(property = "failOnScanError", defaultValue = "true")
     private boolean failOnScanError;
 
     /**

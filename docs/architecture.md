@@ -45,7 +45,7 @@ flowchart TD
    encrypted values below ERROR. File and inline suppressions apply after these adjustments. Unused suppression
    entries/markers produce diagnostics.
 7. The runner logs results and writes masked findings and statistics JSON. It then applies the configured failure
-   policy. Finding failures and, when enabled, incomplete scans fail the Maven goal or return a nonzero CLI status.
+   policy. Finding failures and, unless disabled, incomplete scans fail the Maven goal or return a nonzero CLI status.
    Results remain available for diagnosis after a policy failure.
 
 `.gitignore` is an exposure signal, not an exclusion list: an ignored, untracked file can still be scanned and gets
@@ -96,7 +96,7 @@ perform another scan. HTML and SARIF utility methods also exist in `Reporter`, b
 them remains [planned work](https://github.com/nikolas-charalambidis/facepalm-maven-plugin/issues/80).
 
 The default strategy is `WEIGHTED_QUADRATIC`, with ERROR at 80 and WARNING at 40. `failOnError` defaults to true,
-`failOnWarnings` to false. Suppressed findings do not fail the build. `failOnScanError` is opt-in; otherwise failed
+`failOnWarnings` to false. Suppressed findings do not fail the build. `failOnScanError` defaults to true; when it is false, failed
 paths are reported while other files continue. These choices are compatibility-sensitive, as recorded in
 [ADR 0003](adr/0003-scoring-contract.md).
 

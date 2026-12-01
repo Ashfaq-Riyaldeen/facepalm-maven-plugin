@@ -47,7 +47,7 @@ import picocli.CommandLine.ParseResult;
  */
 @Command(name = "facepalm", mixinStandardHelpOptions = true, versionProvider = FacepalmCLI.Version.class, defaultValueProvider = FacepalmCLI.ConfigDefaults.class, sortOptions = false, usageHelpAutoWidth = true, description = "Scans a directory for leaked secrets, like the Maven goal facepalm:scan.", exitCodeListHeading = "%nExit codes:%n", exitCodeList = {
     "0:No finding fails the scan.",
-    "1:Findings fail the scan (--fail-on-error, --fail-on-warnings).",
+    "1:Findings fail the scan (--fail-on-error, --fail-on-warnings), or a path could not be scanned (--fail-on-scan-error).",
     "2:Invalid arguments, or the scan could not run." })
 public class FacepalmCLI implements Callable<Integer> {
 
@@ -90,16 +90,16 @@ public class FacepalmCLI implements Callable<Integer> {
     @Option(names = "--skip-dirs", paramLabel = "<dir,...>", description = "Comma-separated directory names to skip. Replaces the defaults unless --use-default-skip-dirs.")
     private String skipDirs;
 
-    @Option(names = "--use-default-skip-dirs", arity = "0..1", paramLabel = "<true|false>", description = "true: --skip-dirs adds to the default skip directories; false: it replaces them.")
+    @Option(names = "--use-default-skip-dirs", arity = "0..1", fallbackValue = "true", paramLabel = "<true|false>", description = "true: --skip-dirs adds to the default skip directories; false: it replaces them.")
     private Boolean useDefaultSkipDirs;
 
-    @Option(names = "--show-processed", arity = "0..1", paramLabel = "<true|false>", description = "Log analyzed files (with --debug). Default: ${DEFAULT-VALUE}.")
+    @Option(names = "--show-processed", arity = "0..1", fallbackValue = "true", paramLabel = "<true|false>", description = "Log analyzed files (with --debug). Default: ${DEFAULT-VALUE}.")
     private boolean showProcessed;
 
-    @Option(names = "--show-skipped", arity = "0..1", paramLabel = "<true|false>", description = "Log skipped files (with --debug). Default: ${DEFAULT-VALUE}.")
+    @Option(names = "--show-skipped", arity = "0..1", fallbackValue = "true", paramLabel = "<true|false>", description = "Log skipped files (with --debug). Default: ${DEFAULT-VALUE}.")
     private boolean showSkipped;
 
-    @Option(names = "--suppressions", arity = "0..1", paramLabel = "<true|false>", description = "Honor facepalm:ignore markers and .facepalmignore. Default: ${DEFAULT-VALUE}.")
+    @Option(names = "--suppressions", arity = "0..1", fallbackValue = "true", paramLabel = "<true|false>", description = "Honor facepalm:ignore markers and .facepalmignore. Default: ${DEFAULT-VALUE}.")
     private boolean suppressions;
 
     @Option(names = "--scoring-strategy", paramLabel = "<strategy>", description = "One of ${COMPLETION-CANDIDATES}. Default: ${DEFAULT-VALUE}.")
@@ -111,17 +111,20 @@ public class FacepalmCLI implements Callable<Integer> {
     @Option(names = "--warning-threshold", paramLabel = "<score>", description = "Minimum score of a WARNING finding. Default: ${DEFAULT-VALUE}.")
     private int warningThreshold;
 
-    @Option(names = "--show-scoring", arity = "0..1", paramLabel = "<true|false>", description = "Log the score and its adjustments of each finding. Default: ${DEFAULT-VALUE}.")
+    @Option(names = "--show-scoring", arity = "0..1", fallbackValue = "true", paramLabel = "<true|false>", description = "Log the score and its adjustments of each finding. Default: ${DEFAULT-VALUE}.")
     private boolean showScoring;
 
-    @Option(names = "--show-details", arity = "0..1", paramLabel = "<true|false>", description = "Log discovery and exclusion statistics. Default: ${DEFAULT-VALUE}.")
+    @Option(names = "--show-details", arity = "0..1", fallbackValue = "true", paramLabel = "<true|false>", description = "Log discovery and exclusion statistics. Default: ${DEFAULT-VALUE}.")
     private boolean showDetails;
 
-    @Option(names = "--fail-on-error", arity = "0..1", paramLabel = "<true|false>", description = "Exit with 1 if a finding reaches the error threshold. Default: ${DEFAULT-VALUE}.")
+    @Option(names = "--fail-on-error", arity = "0..1", fallbackValue = "true", paramLabel = "<true|false>", description = "Exit with 1 if a finding reaches the error threshold. Default: ${DEFAULT-VALUE}.")
     private boolean failOnError;
 
-    @Option(names = "--fail-on-warnings", arity = "0..1", paramLabel = "<true|false>", description = "Exit with 1 if a finding reaches the warning threshold. Default: ${DEFAULT-VALUE}.")
+    @Option(names = "--fail-on-warnings", arity = "0..1", fallbackValue = "true", paramLabel = "<true|false>", description = "Exit with 1 if a finding reaches the warning threshold. Default: ${DEFAULT-VALUE}.")
     private boolean failOnWarnings;
+
+    @Option(names = "--fail-on-scan-error", arity = "0..1", fallbackValue = "true", paramLabel = "<true|false>", description = "Exit with 1 if a file cannot be read or analyzed, for example for lack of memory, or a directory cannot be visited. Default: ${DEFAULT-VALUE}.")
+    private boolean failOnScanError;
 
     @Option(names = "--staged", description = "Scan only the files staged for the next commit, with their staged content (for pre-commit hooks).")
     private boolean staged;
@@ -200,6 +203,7 @@ public class FacepalmCLI implements Callable<Integer> {
         final var engine = new EngineConfig(threads, maxFileSizeBytes, skipBinaryRegex,
             CommaSeparatedValues.split(skipDirs), useDefaultSkipDirs, showProcessed || debug, showSkipped || debug,
             suppressions);
+        engine.setFailOnScanError(failOnScanError);
         final var scoring = new ScoringConfig(scoringStrategy, errorThreshold, warningThreshold, showScoring,
             showDetails, failOnError, failOnWarnings);
         return new FacepalmConfig(engine, scoring, new EvaluatorConfig(), new PostProcessorConfig(),
@@ -292,7 +296,8 @@ public class FacepalmCLI implements Callable<Integer> {
                 Map.entry("--show-scoring", String.valueOf(scoring.isShowScoring())),
                 Map.entry("--show-details", String.valueOf(scoring.isShowDetails())),
                 Map.entry("--fail-on-error", String.valueOf(scoring.isFailOnError())),
-                Map.entry("--fail-on-warnings", String.valueOf(scoring.isFailOnWarnings())));
+                Map.entry("--fail-on-warnings", String.valueOf(scoring.isFailOnWarnings())),
+                Map.entry("--fail-on-scan-error", String.valueOf(engine.isFailOnScanError())));
         }
 
         @Override
