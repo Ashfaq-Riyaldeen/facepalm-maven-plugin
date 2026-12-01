@@ -33,12 +33,18 @@ class PlaceholderSuppressorEvaluator implements FindingEvaluator {
      */
     private static final Pattern ENVIRONMENT_VARIABLE_NAME = Pattern.compile("[A-Z][A-Z0-9]*+(?:_[A-Z0-9]++)++");
 
+    /**
+     * Commas, semicolons and quotes at the end of a value, removed before the checks; compiled once instead of per
+     * finding (#441).
+     */
+    private static final Pattern TRAILING_DELIMITERS = Pattern.compile("[,;\"']++$");
+
     @Inject
     private FacepalmConfig config;
 
     @Override
     public void evaluate(@Nonnull final Finding finding, @Nonnull final FileContext context) {
-        final var value = finding.getSecretValue().trim().replaceAll("[,;\"']+$", "");
+        final var value = TRAILING_DELIMITERS.matcher(finding.getSecretValue().trim()).replaceAll("");
 
         final var conf = config.getEvaluators();
         // Penalize property interpolation patterns typical of configuration templates, and references in other

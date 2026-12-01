@@ -72,7 +72,9 @@ public class InlineSuppressor {
      */
     @Nonnull
     public List<Finding> apply(@Nonnull final List<Finding> findings, @Nonnull final FileContext context) {
-        if (!config.getEngine().isSuppressions()) {
+        // Most files have no marker: one search of the content instead of one per line (#441). The marker has no line
+        // break, so a file without it in its content has none on any line.
+        if (!config.getEngine().isSuppressions() || !context.getFullContent().contains(MARKER_TEXT)) {
             return List.of();
         }
         final List<Finding> unused = new ArrayList<>();

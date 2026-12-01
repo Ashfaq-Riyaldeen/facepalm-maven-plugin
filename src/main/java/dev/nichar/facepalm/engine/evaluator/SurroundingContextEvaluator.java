@@ -11,6 +11,8 @@ import dev.nichar.facepalm.engine.Finding;
 import jakarta.annotation.Nonnull;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import javax.inject.Inject;
@@ -24,6 +26,12 @@ import javax.inject.Singleton;
 @Named
 @Singleton
 class SurroundingContextEvaluator implements FindingEvaluator {
+
+    /**
+     * Compiled word pattern of each marker list, so a list is compiled once instead of twice per finding (#441). The
+     * configuration has only a few lists (mock and production markers), so the cache stays small.
+     */
+    private static final Map<List<String>, Pattern> WORD_PATTERNS = new ConcurrentHashMap<>();
 
     @Inject
     private FacepalmConfig config;
@@ -60,9 +68,19 @@ class SurroundingContextEvaluator implements FindingEvaluator {
         if (markers.isEmpty()) {
             return false;
         }
+        return WORD_PATTERNS.computeIfAbsent(List.copyOf(markers), SurroundingContextEvaluator::wordPattern)
+            .matcher(text)
+            .find();
+    }
+
+    /**
+     * Any of the markers, lower-cased, as a whole word.
+     */
+    @Nonnull
+    private static Pattern wordPattern(@Nonnull final List<String> markers) {
         final var alternatives = markers.stream()
             .map(marker -> Pattern.quote(marker.toLowerCase(Locale.ROOT)))
             .collect(Collectors.joining("|"));
-        return Pattern.compile("(?<![a-z0-9.])(?:" + alternatives + ")(?![a-z0-9.])").matcher(text).find();
+        return Pattern.compile("(?<![a-z0-9.])(?:" + alternatives + ")(?![a-z0-9.])");
     }
 }

@@ -57,15 +57,16 @@ class LocationEvaluator implements FindingEvaluator {
 
     @Override
     public void evaluate(@Nonnull final Finding finding, @Nonnull final FileContext context) {
-        final var segments = segments(context.getRelativePath());
+        // Split once per finding, not once per marker (#441).
+        final var path = SplitPath.of(segments(context.getRelativePath()));
         final var conf = config.getEvaluators();
         // Increase risk for findings in production-critical paths.
-        if (conf.getProdPathMarkers().stream().anyMatch(marker -> matches(segments, marker))) {
+        if (conf.getProdPathMarkers().stream().anyMatch(path::matches)) {
             finding.log("Production Path Marker", 20, 0);
         }
 
         // Reduce risk for findings in test or mock environments.
-        if (conf.getTestPathMarkers().stream().anyMatch(marker -> matches(segments, marker))) {
+        if (conf.getTestPathMarkers().stream().anyMatch(path::matches)) {
             finding.log("Test/Mock Path Marker", -30, -20);
         }
     }
@@ -78,17 +79,33 @@ class LocationEvaluator implements FindingEvaluator {
     }
 
     static boolean matches(@Nonnull final List<String> segments, @Nonnull final String marker) {
-        final var lowerMarker = marker.toLowerCase(Locale.ROOT);
-        if (ALPHANUMERIC.matcher(lowerMarker).matches()) {
-            return segments.stream()
+        return SplitPath.of(segments).matches(marker);
+    }
+
+    /**
+     * A path split for marker matching: the lower-cased words of its segments, and the lower-cased path with a leading
+     * {@code /}.
+     */
+    private record SplitPath(List<String> words, String path) {
+
+        @Nonnull
+        static SplitPath of(@Nonnull final List<String> segments) {
+            final var words = segments.stream()
                 .flatMap(segment -> Arrays.stream(WORD_BOUNDARY.split(segment)))
                 .map(word -> word.toLowerCase(Locale.ROOT))
-                .anyMatch(word -> word.equals(lowerMarker) || word.equals(lowerMarker + "s"));
+                .toList();
+            final var lowerSegments = new ArrayList<String>();
+            segments.forEach(segment -> lowerSegments.add(segment.toLowerCase(Locale.ROOT)));
+            return new SplitPath(words, "/" + String.join("/", lowerSegments));
         }
-        final var lowerSegments = new ArrayList<String>();
-        segments.forEach(segment -> lowerSegments.add(segment.toLowerCase(Locale.ROOT)));
-        final var path = "/" + String.join("/", lowerSegments);
-        final var needle = lowerMarker.startsWith("/") ? lowerMarker : "/" + lowerMarker;
-        return path.contains(needle);
+
+        boolean matches(@Nonnull final String marker) {
+            final var lowerMarker = marker.toLowerCase(Locale.ROOT);
+            if (ALPHANUMERIC.matcher(lowerMarker).matches()) {
+                return words.stream().anyMatch(word -> word.equals(lowerMarker) || word.equals(lowerMarker + "s"));
+            }
+            final var needle = lowerMarker.startsWith("/") ? lowerMarker : "/" + lowerMarker;
+            return path.contains(needle);
+        }
     }
 }
