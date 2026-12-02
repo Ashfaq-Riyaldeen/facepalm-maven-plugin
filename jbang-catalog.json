@@ -1,0 +1,9 @@
+{
+  "aliases": {
+    "facepalm": {
+      "script-ref": "dev.nichar:facepalm-maven-plugin:1.2.0:cli",
+      "description": "Scan a directory for leaked secrets.",
+      "java": "17+"
+    }
+  }
+}

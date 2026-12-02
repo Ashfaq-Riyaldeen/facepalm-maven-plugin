@@ -1,6 +1,12 @@
 name: Benchmarks
 
-# JMH microbenchmarks of the engine's hot paths (#245). Not a required check: the numbers are for comparison, not a gate.
+# JMH microbenchmarks of the engine's hot paths (#245) and end-to-end scans compared with Gitleaks (#246): a
+# pre-commit hook on a mid-size staged commit, and a full scan of a large repository.
+# The history of master's results is kept on the benchmark-data branch and published as a chart under /benchmarks on the
+# site (#247); a result more than 1.5 times the previous one fails the run, on master and on labelled pull requests.
+# "Findings on the Corpus" (#440) fails when the findings on the end-to-end corpus differ from the committed baseline,
+# so speed work cannot change a single result unnoticed.
+# Not a required check: the numbers are for comparison, not a gate.
 on:
   workflow_dispatch: # Manual trigger.
   schedule:
@@ -10,7 +16,7 @@ on:
     # "labeled" starts a run when the performance label is added; later pushes to a labelled PR run again.
     types: [ opened, synchronize, reopened, labeled ]
 
-# Read-only: the job builds pull request code and only uploads an artifact.
+# Read-only: the jobs build pull request code and only upload artifacts. Only "history" writes, to benchmark-data.
 permissions:
   contents: read
 
@@ -51,3 +57,255 @@ jobs:
           name: jmh-result
           path: target/jmh-result.json
           if-no-files-found: error
+
+  end-to-end:
+    name: End-to-End Scan vs Gitleaks
+    # Weekly and on demand; not on pull requests, the "performance" label starts only the JMH job.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45 # Normally about 10 min
+    env:
+      GITLEAKS_VERSION: '8.30.1'
+      # sha256 of gitleaks_<version>_linux_x64.tar.gz, from the release's gitleaks_<version>_checksums.txt.
+      GITLEAKS_SHA256: '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # Nothing is pushed; keep the token out of .git/config.
+
+      - name: Setup Java 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'maven'
+
+      - name: Install hyperfine and GNU time
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q hyperfine time
+
+      - name: Install Gitleaks ${{ env.GITLEAKS_VERSION }}
+        run: |
+          set -euo pipefail
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          mkdir -p "$RUNNER_TEMP/gitleaks"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$archive"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/gitleaks" gitleaks
+
+      # The cli jar (#234), built from the checked-out commit; tests run in the CI workflow.
+      - name: Build CLI
+        run: mvn -B -ntp package -DskipTests
+
+      # Nothing from the corpus is executed: the scanners only read it, so a stale or tampered cache could skew the
+      # numbers but not the runner. The key changes whenever the script, and with it the corpus, changes.
+      - name: Cache Corpus
+        id: corpus
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/corpus
+          key: bench-e2e-corpus-${{ hashFiles('.github/scripts/bench-e2e.py') }}
+
+      - name: Prepare Corpus
+        if: steps.corpus.outputs.cache-hit != 'true'
+        run: python3 .github/scripts/bench-e2e.py prepare "$RUNNER_TEMP/corpus"
+
+      - name: Run End-to-End Benchmark
+        run: |
+          set -euo pipefail
+          jars=(target/*-cli.jar)
+          python3 .github/scripts/bench-e2e.py run --jar "${jars[0]}" --gitleaks "$RUNNER_TEMP/gitleaks/gitleaks" \
+            --corpus "$RUNNER_TEMP/corpus" --out target/bench-e2e
+
+      # results.md (also in the job summary), results.json and the raw hyperfine JSON.
+      - name: Upload results
+        if: success()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-result
+          path: |
+            target/bench-e2e/results.md
+            target/bench-e2e/results.json
+            target/bench-e2e/hyperfine-hook.json
+            target/bench-e2e/hyperfine-full.json
+            target/bench-e2e/benchmark.json
+          if-no-files-found: error
+
+  # Benchmark history (#247): appends master's results to the benchmark-data branch, which the "ci" job of build.yaml
+  # publishes on the site under /benchmarks. Runner noise is 10-20%, so only a result more than 1.5 times the previous
+  # one fails the job. The data are pushed before the comparison, so a slow result is recorded too.
+  # Facepalm's end-to-end numbers only (benchmark.json): Gitleaks is a reference, not this project's code.
+  history:
+    name: Benchmark History
+    needs: [ bench, end-to-end ]
+    # !cancelled(): the JMH results are recorded even when the end-to-end job failed, and the other way round.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10 # Normally under 1 min
+    permissions:
+      contents: write # Push to the benchmark-data branch
+    env:
+      DATA_BRANCH: benchmark-data
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # The action pushes with the token passed to it; nothing is stored in .git/config.
+
+      # The action pulls the data branch before it appends; the first run creates it as an empty orphan commit.
+      - name: Create Data Branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --heads origin "$DATA_BRANCH" > /dev/null; then
+            exit 0
+          fi
+          export GIT_AUTHOR_NAME="github-actions[bot]" GIT_AUTHOR_EMAIL="41898282+github-actions[bot]@users.noreply.github.com"
+          export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+          commit=$(git commit-tree "$(git mktree < /dev/null)" -m "Benchmark history (#247)")
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$commit:refs/heads/$DATA_BRANCH"
+
+      - name: Download JMH Results
+        if: needs.bench.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jmh-result
+          path: ${{ runner.temp }}/jmh
+
+      - name: Record JMH Results
+        if: needs.bench.result == 'success'
+        uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
+        with:
+          name: JMH
+          tool: jmh
+          output-file-path: ${{ runner.temp }}/jmh/jmh-result.json
+          gh-pages-branch: ${{ env.DATA_BRANCH }}
+          benchmark-data-dir-path: benchmarks
+          github-token: ${{ github.token }}
+          auto-push: true
+          alert-threshold: '150%'
+          fail-on-alert: true
+          summary-always: true
+
+      - name: Download End-to-End Results
+        if: ${{ !cancelled() && needs.end-to-end.result == 'success' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: e2e-result
+          path: ${{ runner.temp }}/e2e
+
+      - name: Record End-to-End Results
+        if: ${{ !cancelled() && needs.end-to-end.result == 'success' }}
+        uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
+        with:
+          name: End-to-end scan
+          tool: customSmallerIsBetter
+          output-file-path: ${{ runner.temp }}/e2e/benchmark.json
+          gh-pages-branch: ${{ env.DATA_BRANCH }}
+          benchmark-data-dir-path: benchmarks
+          github-token: ${{ github.token }}
+          auto-push: true
+          alert-threshold: '150%'
+          fail-on-alert: true
+          summary-always: true
+
+  # Pull requests labelled "performance" (#247): compares their JMH results with the latest ones of master and fails the
+  # job when a result is more than 1.5 times slower. Read-only, nothing is stored and no comment is written, so pull
+  # requests from forks work the same. Skipped until master has recorded a first result.
+  compare:
+    name: Compare with master
+    needs: bench
+    if: github.event_name == 'pull_request' && needs.bench.result == 'success'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10 # Normally under 1 min
+    steps:
+      # data.js is "window.BENCHMARK_DATA = " followed by JSON; the action reads the JSON from a file.
+      - name: Fetch History
+        id: history
+        run: |
+          set -euo pipefail
+          url="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/benchmark-data/benchmarks/data.js"
+          if ! curl -fsSL --retry 3 -o "$RUNNER_TEMP/data.js" "$url"; then
+            echo "::notice::No benchmark history on master yet; nothing to compare with."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          sed '1s/^window\.BENCHMARK_DATA = //' "$RUNNER_TEMP/data.js" > "$RUNNER_TEMP/history.json"
+          echo "found=true" >> "$GITHUB_OUTPUT"
+
+      - name: Download JMH Results
+        if: steps.history.outputs.found == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: jmh-result
+          path: ${{ runner.temp }}/jmh
+
+      - name: Compare JMH Results
+        if: steps.history.outputs.found == 'true'
+        uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
+        with:
+          name: JMH
+          tool: jmh
+          output-file-path: ${{ runner.temp }}/jmh/jmh-result.json
+          external-data-json-path: ${{ runner.temp }}/history.json
+          save-data-file: false
+          alert-threshold: '150%'
+          fail-on-alert: true
+          summary-always: true
+
+  # Findings on the end-to-end corpus against .github/bench/findings-baseline.tsv (#440): pattern names, scores and
+  # severities are the public contract, and the corpus is fixed, so any difference is a change in results. Runs on pull
+  # requests labelled "performance" too, but without the timing runs (a few minutes).
+  findings:
+    name: Findings on the Corpus
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'performance')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20 # Normally about 5 min
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # Nothing is pushed; keep the token out of .git/config.
+
+      - name: Setup Java 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'maven'
+
+      # The cli jar (#234), built from the checked-out commit; tests run in the CI workflow.
+      - name: Build CLI
+        run: mvn -B -ntp package -DskipTests
+
+      # The same corpus and key as the end-to-end job. Pull requests restore it from master.
+      - name: Cache Corpus
+        id: corpus
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/corpus
+          key: bench-e2e-corpus-${{ hashFiles('.github/scripts/bench-e2e.py') }}
+
+      - name: Prepare Corpus
+        if: steps.corpus.outputs.cache-hit != 'true'
+        run: python3 .github/scripts/bench-e2e.py prepare "$RUNNER_TEMP/corpus"
+
+      - name: Compare Findings with the Baseline
+        run: |
+          set -euo pipefail
+          jars=(target/*-cli.jar)
+          python3 .github/scripts/bench-e2e.py findings --jar "${jars[0]}" --corpus "$RUNNER_TEMP/corpus" \
+            --out target/bench-findings
+
+      # The normalized findings of this run, to replace the baseline with when the change is intended.
+      - name: Upload Findings
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: findings
+          path: target/bench-findings/findings.tsv
+          if-no-files-found: ignore

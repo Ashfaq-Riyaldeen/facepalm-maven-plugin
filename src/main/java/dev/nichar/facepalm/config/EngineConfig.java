@@ -86,9 +86,10 @@ public class EngineConfig {
     private boolean suppressions = true;
 
     /**
-     * Fail the build if any path could not be scanned.
+     * Fail the build if any path could not be scanned. On by default: a file the scan could not check must not pass the
+     * build unnoticed (#17).
      */
-    private boolean failOnScanError;
+    private boolean failOnScanError = true;
 
     /** Absolute module roots delegated to other scans in the current Maven reactor. */
     private Set<Path> excludedModuleDirectories = Set.of();
@@ -102,7 +103,7 @@ public class EngineConfig {
                         final boolean showSkipped,
                         final boolean suppressions) {
         this(threads, maxFileSizeBytes, skipBinaryRegex, skipDirs, useDefaultSkipDirs, showProcessed, showSkipped,
-            suppressions, false, Set.of());
+            suppressions, true, Set.of());
     }
 
     /**

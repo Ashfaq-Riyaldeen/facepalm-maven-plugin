@@ -73,6 +73,34 @@ final class BenchSupport {
         "https://shop.acme.test/api/v1/customers?page=2&size=50&sort=createdAt,desc",
         "password.min-length=12");
 
+    /**
+     * Lines without secrets and without any word a pattern looks for (no token, key, password, secret, URL schemes of
+     * databases, provider prefixes...). Most lines of real code look like these, while {@link #NOISE} is dense with
+     * such words. A keyword pre-filter skips these lines without running a regex, so its gain shows here (#440).
+     */
+    private static final List<String> SPARSE = List.of(
+        "package com.acme.inventory.model;",
+        "import java.util.stream.Collectors;",
+        "    private final Map<String, Integer> counts = new HashMap<>();",
+        "        for (final var item : order.getItems()) {",
+        "            total += item.getQuantity() * item.getUnitPrice();",
+        "        return new Summary(total, items.size(), LocalDate.now());",
+        "    @Override",
+        "    public int hashCode() { return Objects.hash(id, name); }",
+        "server.servlet.context-path=/inventory",
+        "logging.level.root=INFO",
+        "  replicas: 3",
+        "{\"id\": 7, \"label\": \"Bolt\", \"weight\": 0.25}",
+        "<plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId></plugin>",
+        "2026-11-17T10:15:31.456Z DEBUG [pool-1] c.a.i.StockService - Reserved 4 units of item 1023",
+        "// Recompute the totals after every change to the order lines",
+        "| Column | Type | Description |");
+
+    /**
+     * Length of the long minified line of {@link #sparseLines()}.
+     */
+    private static final int MINIFIED_LENGTH = 2000;
+
     private BenchSupport() {
     }
 
@@ -121,10 +149,33 @@ final class BenchSupport {
     }
 
     /**
+     * Keyword-sparse lines ({@link #SPARSE}) plus one long minified line built from the same kind of words.
+     */
+    static List<String> sparseLines() {
+        final List<String> lines = new ArrayList<>(SPARSE);
+        final var minified = new StringBuilder();
+        while (minified.length() < MINIFIED_LENGTH) {
+            minified.append("var total=items.reduce(function(sum,item){return sum+item.quantity*item.price},0);");
+        }
+        lines.add(minified.toString());
+        return List.copyOf(lines);
+    }
+
+    /**
      * A file of {@code lineCount} lines taken from {@link #lines()} in a shuffled order.
      */
     static List<String> fileLines(final int lineCount, final long seed) {
-        final var source = lines();
+        return fileLines(lines(), lineCount, seed);
+    }
+
+    /**
+     * A file of {@code lineCount} lines taken from {@link #sparseLines()} in a shuffled order.
+     */
+    static List<String> sparseFileLines(final int lineCount, final long seed) {
+        return fileLines(sparseLines(), lineCount, seed);
+    }
+
+    private static List<String> fileLines(final List<String> source, final int lineCount, final long seed) {
         final var random = new Random(seed);
         final List<String> file = new ArrayList<>(lineCount);
         for (int i = 0; i < lineCount; i++) {

@@ -62,13 +62,42 @@ No scanner is perfect. If Facepalm flags something that isn't a secret:
 ## Performance
 
 ### Is it slow?
-Facepalm is designed for speed. It uses:
-- **Parallel processing**: Scans files using all available CPU cores.
+Facepalm does more per match than a plain regex scanner: every candidate is scored by six evaluators (entropy, location, file extension, placeholders, surrounding context, public exposure) before it becomes an `ERROR`, a `WARNING` or nothing at all. That is what keeps test fixtures, placeholders and example values from failing your build, and it costs CPU time, not your attention.
+
+The weekly `End-to-End Scan` benchmark runs the CLI with default options on a GitHub-hosted `ubuntu-26.04` runner (4 cores of an AMD EPYC 9V45, 16 GiB RAM) with Java 17. The runner hardware varies between runs, so read the numbers as an order of magnitude. The [benchmark history](https://www.nikolas-charalambidis.com/facepalm-maven-plugin/benchmarks/) charts every weekly result: these scans and the JMH microbenchmarks of the engine.
+
+#### In a pre-commit hook
+
+The everyday case: a mid-size commit of 50 changed Java files (226 kB), staged in a clone of [spring-framework](https://github.com/spring-projects/spring-framework) `v7.0.0` (11,171 files) and scanned with `--staged`.
+
+| Measurement | Result |
+|---|---|
+| Hook scan, including JVM startup | 0.93 s |
+| Scan only | 0.24 s |
+| Peak memory (RSS) | 228 MB |
+
+Most of the hook time is JVM startup. The scan itself, including reading the repository's Git state, takes a quarter of a second, because only the staged files are read.
+
+#### Full scan of a large repository
+
+The worst case: everything below the scan root, as the `scan` goal or the CLI without `--staged` reads it. The corpus is spring-framework `v7.0.0` plus generated files (many small files, a few large ones, long lines): 31,179 files, 106 MB.
+
+| Measurement | Result |
+|---|---|
+| Scanned | 31,131 files, 104.9 MB; 48 files skipped (binary extensions, skipped directories) |
+| Threads | 4 (the default `threads`: the number of CPUs) |
+| Full scan, including JVM startup | 10.0 s: about 3,100 files/s, 10.5 MB/s |
+| Scan only | 9.2 s: about 3,400 files/s, 11.4 MB/s |
+| Peak memory (RSS) | 796 MB |
+
+What keeps the scan short:
+
+- **Parallel processing**: Scans files using all available CPU cores (`threads`), so more cores make it faster.
 - **Fast filtering**: Quickly skips binary files, large files (>5MB), and excluded directories.
 - **Sisu Indexing**: Fast dependency injection and component discovery.
 
 ### Memory usage
-Facepalm reads files into memory to perform regex matching. To prevent Out-Of-Memory (OOM) errors, it has a default `maxFileSizeBytes` limit (5MB). Large log files or datasets are automatically skipped.
+Facepalm reads files into memory to perform regex matching. To prevent Out-Of-Memory (OOM) errors, it has a default `maxFileSizeBytes` limit (5MB). Large log files or datasets are automatically skipped. The files being scanned share half of the maximum heap: with a small heap or many threads, large files are scanned one after another instead of running out of memory. If a file still cannot be scanned, the build fails (`failOnScanError`, on by default); with `failOnScanError=false` (`--fail-on-scan-error=false`) the scan logs a warning and continues. In the benchmark above the CLI peaked at 228 MB of resident memory in the hook and at 796 MB on the full scan, with the JVM's default heap limit of a quarter of the RAM; part of that is heap the JVM reserves and collects lazily.
 
 ---
 
@@ -82,7 +111,28 @@ No. Facepalm currently only scans the **working directory**. It's designed as a 
 
 [Gitleaks](https://github.com/gitleaks/gitleaks) is a mature, widely used secret scanner. Facepalm does not replace it. The two tools solve overlapping problems from different angles, so pick based on your setup.
 
-### When Facepalm fits better
+### At a glance
+
+| | Facepalm | Gitleaks |
+|---|---|---|
+| Maven plugin, configured in `pom.xml`, inherited from a parent POM | Yes | No |
+| Fails `mvn verify` by severity (`failOnError`, `failOnWarnings`) | Yes | No |
+| Each match scored by entropy, location, extension, placeholders, context and exposure | Yes | No: a rule matches or not (some rules add an entropy threshold) |
+| Severity levels `ERROR`, `WARNING`, `INFO` with configurable thresholds | Yes | No |
+| Gitignored files discounted (they are never pushed) | Yes | No |
+| Maven site report next to PMD and JaCoCo | Yes | No |
+| Unused suppressions reported | Yes | No |
+| Working tree, including untracked files | Yes | Yes (`gitleaks dir`) |
+| Staged files only, for a pre-commit hook | Yes (`--staged`) | Yes (`gitleaks git --staged`) |
+| pre-commit framework hook | Yes | Yes |
+| Rule set | Curated built-in patterns, see [Patterns](patterns.md) | Larger, community-maintained |
+| Speed and memory | About a second per commit in a hook, mostly JVM startup; a full scan spends CPU on scoring, see [Is it slow?](#is-it-slow) | Faster, smaller footprint: a single binary that matches without scoring |
+| Runs without a JVM | No: Java 17 | Yes: a single Go binary |
+| Git history | No, see [Does it scan my Git history?](#does-it-scan-my-git-history) | Yes |
+| SARIF output, baselines, GitHub Action | No | Yes |
+| Decoding of encoded secrets, scanning inside archives | No | Yes (opt-in) |
+
+### Why teams pick Facepalm
 
 - **Maven-native, nothing extra to install.** Facepalm is resolved from Maven Central like any other plugin. If your team already has a JDK and Maven, there is no separate binary to download, pin, or get approved in a locked-down environment.
 - **Configuration lives in `pom.xml`.** The plugin version and its settings are versioned with the project and can be inherited from a parent POM, so every module and developer runs the same rules.
@@ -90,14 +140,8 @@ No. Facepalm currently only scans the **working directory**. It's designed as a 
 - **Scoring instead of match/no-match.** Each regex match is scored by evaluators for entropy, location (e.g. test paths), file extension, placeholders, surrounding context, and public exposure (gitignored files are discounted). The combined score maps to `ERROR`, `WARNING`, or `INFO`. This reduces noise without maintaining long allowlists.
 - **Maven site integration.** `facepalm:report` adds the findings to `mvn site`, next to reports such as PMD and JaCoCo (see [Reporting](reporting.md)).
 - **Scans the whole working tree.** Untracked and unstaged files are checked too, so a secret is caught before it is even staged.
-
-### When Gitleaks fits better
-
-- **Scanning Git history.** Gitleaks can scan past commits; Facepalm scans only the working directory (see [Does it scan my Git history?](#does-it-scan-my-git-history)).
-- **Broader rule set.** Gitleaks ships a large, community-maintained set of detection rules.
-- **No JVM startup.** Gitleaks is a single Go binary, which keeps pre-commit hooks fast.
-- **Non-Maven or polyglot repositories.** Gitleaks works on any repository, regardless of build tool.
-- **Ecosystem.** Gitleaks offers a GitHub Action, [pre-commit](https://pre-commit.com/) framework integration, SARIF output, and baselines to ignore findings already known.
+- **Suppressions that stay clean.** A `facepalm:ignore` marker or `.facepalmignore` entry that no longer matches a finding is reported as `Unused Suppression`, so stale exceptions do not pile up.
+- **Also outside Maven.** From 1.2.0, the self-contained [CLI](cli.md) and the [pre-commit framework hook](git-hooks.md#pre-commit-framework) bring the same scoring to Gradle, npm or any other repository, with only a Java 17 runtime.
 
 ### Using both
 

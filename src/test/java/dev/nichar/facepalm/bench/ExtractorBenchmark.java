@@ -20,6 +20,8 @@ import org.openjdk.jmh.annotations.State;
 
 /**
  * {@link RegexSecretExtractor} on a 200-line configuration file: matching, snippet masking and deduplication.
+ * {@link #extract()} reads lines dense with the words patterns look for; {@link #extractSparse()} reads lines without
+ * them, as most real code is (#440).
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
@@ -41,14 +43,25 @@ public class ExtractorBenchmark {
      */
     private FileContext file;
 
+    /**
+     * File of keyword-sparse lines to extract from.
+     */
+    private FileContext sparseFile;
+
     @Setup
     public void setUp() {
         extractor = BenchSupport.container(BenchSupport.config()).getInstance(RegexSecretExtractor.class);
         file = BenchSupport.fileContext(BenchSupport.fileLines(LINES, 1));
+        sparseFile = BenchSupport.fileContext(BenchSupport.sparseFileLines(LINES, 1));
     }
 
     @Benchmark
     public List<Finding> extract() {
         return extractor.extract(file);
+    }
+
+    @Benchmark
+    public List<Finding> extractSparse() {
+        return extractor.extract(sparseFile);
     }
 }

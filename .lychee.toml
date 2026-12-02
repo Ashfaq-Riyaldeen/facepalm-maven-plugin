@@ -19,4 +19,7 @@ accept = ["200..=299", "429"]
 exclude = [
     # Blocks automated clients with 403.
     '^https://www\.reddit\.com/',
+    # The benchmark chart (#247): published by build.yaml with every site deployment (a placeholder until the first
+    # result), so it only exists after a pull request that links it is merged and deployed.
+    '^https://www\.nikolas-charalambidis\.com/facepalm-maven-plugin/benchmarks/',
 ]

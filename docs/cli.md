@@ -7,6 +7,22 @@ project.
 The jar is published with every release from 1.2.0 on, next to the plugin jar, with the classifier `cli`:
 `dev.nichar:facepalm-maven-plugin:<version>:jar:cli`.
 
+## Run with JBang
+
+With [JBang](https://www.jbang.dev/documentation/jbang/latest/installation.html) and a Java 17 (or newer) runtime,
+run the latest released CLI without manually downloading the jar:
+
+```bash
+jbang facepalm@Nikolas-Charalambidis/facepalm-maven-plugin [options] [<directory>]
+jbang facepalm@Nikolas-Charalambidis/facepalm-maven-plugin --help
+jbang facepalm@Nikolas-Charalambidis/facepalm-maven-plugin --version
+jbang facepalm@Nikolas-Charalambidis/facepalm-maven-plugin --fail-on-warnings /path/to/project
+```
+
+JBang downloads the CLI from Maven Central and caches it for subsequent runs. Maven is not required. The options,
+directory default and exit codes are the same as when running the jar directly. The catalog is updated by each
+release's documentation version PR; availability starts when the 1.2.0 CLI is published to Maven Central.
+
 ## Download
 
 From Maven Central (replace `<version>` with 1.2.0 or later):
@@ -16,8 +32,29 @@ VERSION=<version>
 curl -fLO "https://repo1.maven.org/maven2/dev/nichar/facepalm-maven-plugin/$VERSION/facepalm-maven-plugin-$VERSION-cli.jar"
 ```
 
-The jar is also attached to each [GitHub Release](https://github.com/nikolas-charalambidis/facepalm-maven-plugin/releases),
-with its GPG signature (`.asc`) and build provenance (`.intoto.jsonl`). Check the provenance with:
+Alternatively, download from a [GitHub Release](https://github.com/nikolas-charalambidis/facepalm-maven-plugin/releases)
+without Maven Central (replace `<version>` with 1.2.0 or later):
+
+```bash
+VERSION=<version>
+CLI="facepalm-maven-plugin-$VERSION-cli.jar"
+BASE="https://github.com/nikolas-charalambidis/facepalm-maven-plugin/releases/download/v$VERSION"
+curl -fLO "$BASE/$CLI"
+curl -fLO "$BASE/$CLI.asc"
+curl -fLO "$BASE/$CLI.sha256"
+sha256sum --check "$CLI.sha256"
+```
+
+Run the checksum check from the directory containing the downloaded files. On macOS, use
+`shasum -a 256 --check "$CLI.sha256"`. The checksum detects corruption; verify the detached signature to authenticate
+the jar using the release key documented in [Security Policy](../SECURITY.md#verifying-a-release):
+
+```bash
+gpg --keyserver keyserver.ubuntu.com --recv-keys 2A6F082AE43FB92C78DF927354B7C6F007C94F62
+gpg --verify "$CLI.asc" "$CLI"
+```
+
+The release also includes build provenance (`.intoto.jsonl`). Check the provenance with:
 
 ```bash
 gh attestation verify facepalm-maven-plugin-$VERSION-cli.jar --repo nikolas-charalambidis/facepalm-maven-plugin
@@ -55,6 +92,7 @@ line as in Maven.
 | `--warning-threshold <score>` | `warningThreshold` | `40` |
 | `--fail-on-error[=<true\|false>]` | `failOnError` | `true` |
 | `--fail-on-warnings[=<true\|false>]` | `failOnWarnings` | `false` |
+| `--fail-on-scan-error[=<true\|false>]` | `failOnScanError` | `true` |
 | `--show-scoring[=<true\|false>]` | `showScoring` | `false` |
 | `--show-details[=<true\|false>]` | `showDetails` | `false` |
 | `--show-processed[=<true\|false>]` | `showProcessed` | `false` |
@@ -80,8 +118,10 @@ otherwise the CLI exits with `2`.
 
 - **Files:** added, modified, copied and renamed files below `<directory>`, from
   `git diff --cached --diff-filter=ACMR`. Deleted files and submodules are not scanned.
-- **Content:** the staged version (`git cat-file blob` of the staged blob), not the working copy. A secret that was
-  staged and then removed from the file is still found; one only in an unstaged change is not.
+- **Content:** the staged version of the blob, not the working copy. A secret that was staged and then removed from
+  the file is still found; one only in an unstaged change is not.
+- **Git processes:** a fixed number, whatever the size of the commit: one `git cat-file --batch-check` for the sizes
+  and one `git cat-file --batch` process for the contents.
 - **Filters:** `--skip-dirs`, the binary filter, the size limit, inline markers and `.facepalmignore` apply as in a
   full scan. Findings are reported at the file's path and the line of the staged content.
 - **Nothing staged:** the scan passes with exit code `0`.
@@ -91,7 +131,7 @@ otherwise the CLI exits with `2`.
 | Code | Meaning |
 |---|---|
 | `0` | No finding fails the scan. Findings below the thresholds, or not failing under `--fail-on-error` / `--fail-on-warnings`, are logged only. |
-| `1` | Findings fail the scan, by the same rules as `failOnError` and `failOnWarnings` in Maven. |
+| `1` | Findings fail the scan, by the same rules as `failOnError` and `failOnWarnings` in Maven, or a file could not be read or analyzed or a directory could not be visited (unless `--fail-on-scan-error=false`). |
 | `2` | Invalid arguments (the usage is printed), or the scan could not run, for example because of an invalid `--skip-binary-regex`, an unwritable output directory, or `--staged` without `git` or outside a Git repository. Only `--debug` prints the stack trace. |
 
 ## Running from an IDE

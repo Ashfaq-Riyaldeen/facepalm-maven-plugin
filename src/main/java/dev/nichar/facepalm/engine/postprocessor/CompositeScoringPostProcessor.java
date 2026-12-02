@@ -45,6 +45,12 @@ class CompositeScoringPostProcessor implements FileFindingsPostProcessor {
     @Inject
     private FacepalmConfig config;
 
+    /**
+     * Names of the format-specific patterns, computed once per resolved pattern list instead of once per file (#441).
+     * Threads that race on the first file compute the same set, so no lock is needed.
+     */
+    private volatile FormatSpecific formatSpecific;
+
     @Override
     public void process(@Nonnull final List<Finding> fileFindings, @Nonnull final FileContext context) {
         if (fileFindings.isEmpty()) {
@@ -61,10 +67,7 @@ class CompositeScoringPostProcessor implements FileFindingsPostProcessor {
         final var reportedInFile = fileFindings.stream()
             .filter(finding -> finding.getSeverity(scoring) != Severity.INFO)
             .count();
-        final Set<String> formatSpecific = config.getPatterns().getOverrides().stream()
-            .filter(pattern -> pattern.getBaseConfidence() >= FORMAT_SPECIFIC_CONFIDENCE)
-            .map(SecretPattern::getName)
-            .collect(Collectors.toSet());
+        final Set<String> formatSpecific = formatSpecificNames(config.getPatterns().getOverrides());
 
         final var conf = config.getPostProcessing();
         for (final var finding : fileFindings) {
@@ -83,6 +86,29 @@ class CompositeScoringPostProcessor implements FileFindingsPostProcessor {
             // Last, after every other adjustment, so no later bonus lifts it back to ERROR.
             capMavenEncryptedValue(finding, scoring);
         }
+    }
+
+    /**
+     * Names of the patterns whose base confidence marks them as format-specific, for the given active patterns.
+     */
+    @Nonnull
+    private Set<String> formatSpecificNames(@Nonnull final List<SecretPattern> patterns) {
+        final var cached = formatSpecific;
+        if (cached != null && cached.patterns() == patterns) {
+            return cached.names();
+        }
+        final Set<String> names = patterns.stream()
+            .filter(pattern -> pattern.getBaseConfidence() >= FORMAT_SPECIFIC_CONFIDENCE)
+            .map(SecretPattern::getName)
+            .collect(Collectors.toUnmodifiableSet());
+        formatSpecific = new FormatSpecific(patterns, names);
+        return names;
+    }
+
+    /**
+     * The format-specific pattern names of one resolved pattern list, compared by identity.
+     */
+    private record FormatSpecific(List<SecretPattern> patterns, Set<String> names) {
     }
 
     /**

@@ -9,7 +9,6 @@ import dev.nichar.facepalm.FacepalmConfig;
 import dev.nichar.facepalm.engine.FileContext;
 import dev.nichar.facepalm.engine.Finding;
 import dev.nichar.facepalm.pattern.SecretPattern;
-import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.annotation.Nonnull;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -17,8 +16,8 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -44,20 +43,30 @@ public class RegexSecretExtractor implements SecretExtractor {
         final Set<String> localDedup = new HashSet<>();
         final List<SecretPattern> activePatterns = config.getPatterns().getOverrides();
 
+        // One matcher per single-line pattern for the whole file, reset for every line (#441): a new matcher per line
+        // and pattern allocated about 220 bytes per scanned byte. Multi-line patterns are matched on the whole content
+        // below.
+        final List<SecretPattern> singleLinePatterns = new ArrayList<>(activePatterns.size());
+        final List<Matcher> matchers = new ArrayList<>(activePatterns.size());
+        for (final var sp : activePatterns) {
+            if (!sp.isMultiLine()) {
+                singleLinePatterns.add(sp);
+                matchers.add(sp.getPattern().matcher(""));
+            }
+        }
+
         // Single-Line Scanning.
-        for (int i = 0; i < context.getLines().size(); i++) {
-            final var rawLine = context.getLines().get(i);
+        final var lines = context.getLines();
+        for (int i = 0; i < lines.size(); i++) {
+            final var rawLine = lines.get(i);
 
             // Collect every capture of the line first, so the snippet masks all of them, including values whose
             // finding is dropped as a duplicate (#218). Patterns match on the raw line (#211): quotes stay visible,
-            // and a capture's position is its position in the snippet.
-            final List<Capture> captures = new ArrayList<>();
-            for (final var sp : activePatterns) {
-                if (sp.isMultiLine()) {
-                    // Skip multi-line patterns to avoid redundant processing here.
-                    continue;
-                }
-                final var m = sp.getPattern().matcher(rawLine);
+            // and a capture's position is its position in the snippet. Created on the first capture: most lines have
+            // none.
+            List<Capture> captures = null;
+            for (int p = 0; p < matchers.size(); p++) {
+                final var m = matchers.get(p).reset(rawLine);
                 while (m.find()) {
                     final var group = secretGroup(m);
                     final var start = m.start(group);
@@ -65,11 +74,14 @@ public class RegexSecretExtractor implements SecretExtractor {
                     final var end = SnippetMasker.firstPlainQuote(rawLine, start, m.end(group));
                     final var value = trimTrailingDelimiters(rawLine.substring(start, end));
                     if (!value.isEmpty()) {
-                        captures.add(new Capture(sp, value, start, start + value.length()));
+                        if (captures == null) {
+                            captures = new ArrayList<>();
+                        }
+                        captures.add(new Capture(singleLinePatterns.get(p), value, start, start + value.length()));
                     }
                 }
             }
-            if (captures.isEmpty()) {
+            if (captures == null) {
                 continue;
             }
 
@@ -207,7 +219,6 @@ public class RegexSecretExtractor implements SecretExtractor {
      *
      * @param snippet The source line with every secret on it masked, or a placeholder for multi-line blocks.
      */
-    @SuppressFBWarnings(value = "UNSAFE_HASH_EQUALS", justification = "The hash only deduplicates findings within a file; it is never compared with a secret.")
     private void registerFinding(@Nonnull final List<Finding> findings,
                                  @Nonnull final Set<String> dedup,
                                  @Nonnull final FileContext ctx,
@@ -216,15 +227,10 @@ public class RegexSecretExtractor implements SecretExtractor {
                                  final int lineNum,
                                  @Nonnull final String snippet) {
 
-        // Use pattern name and secret value for file-level deduplication.
+        // Use pattern name and secret value for file-level deduplication: one finding per file for the same secret
+        // value to reduce noise. The set holds the hash of every finding of the file, so no search of the findings is
+        // needed (#441).
         final var hash = hashString(sp.getName() + value);
-        final var existing = findings.stream().filter(f -> f.getDeduplicationHash().equals(hash)).findFirst();
-
-        if (existing.isPresent()) {
-            // One finding per file for the same secret value to reduce noise.
-            return;
-        }
-
         if (dedup.add(hash)) {
             final var f = Finding.builder()
                 .patternName(sp.getName())
@@ -247,12 +253,8 @@ public class RegexSecretExtractor implements SecretExtractor {
     private String hashString(@Nonnull final String input) {
         try {
             final var messageDigest = MessageDigest.getInstance("SHA-256");
-            final var hash = messageDigest.digest(input.getBytes(StandardCharsets.UTF_8));
-            final var hexString = new StringBuilder();
-            for (final var b : hash) {
-                hexString.append(String.format(Locale.ROOT, "%02x", b));
-            }
-            return hexString.toString();
+            // Lower-case hex, as the reports have always shown it.
+            return HexFormat.of().formatHex(messageDigest.digest(input.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException e) {
             return String.valueOf(input.hashCode());
         }

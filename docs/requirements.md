@@ -49,7 +49,7 @@ Verification: [InlineSuppressorTest](https://github.com/nikolas-charalambidis/fa
 
 ## FR-06: Enforce the selected failure policy
 
-By default ERROR findings fail and WARNING findings do not. failOnWarnings counts ERROR too, independently of failOnError. With failOnScanError enabled, failed paths also fail the scan; otherwise scanning continues with warnings. Invalid roots/configuration and output failures remain errors.
+By default ERROR findings fail and WARNING findings do not. failOnWarnings counts ERROR too, independently of failOnError. failOnScanError is on by default: failed paths also fail the scan; with it off, scanning continues with warnings. Invalid roots/configuration and output failures remain errors.
 
 Verification: [FacepalmRunnerTest](https://github.com/nikolas-charalambidis/facepalm-maven-plugin/blob/master/src/test/java/dev/nichar/facepalm/engine/FacepalmRunnerTest.java), [FacepalmMojoTest](https://github.com/nikolas-charalambidis/facepalm-maven-plugin/blob/master/src/test/java/dev/nichar/facepalm/FacepalmMojoTest.java), [FacepalmCLITest](https://github.com/nikolas-charalambidis/facepalm-maven-plugin/blob/master/src/test/java/dev/nichar/facepalm/FacepalmCLITest.java).
 

@@ -46,9 +46,9 @@ Facepalm uses a scoring engine (0-100) to determine if a finding is critical.
 | `showDetails` | `showDetails` | `false` | Log discovery and exclusion statistics. |
 | `failOnError` | `failOnError` | `true` | Fail the build if any finding reaches the error threshold. |
 | `failOnWarnings` | `failOnWarnings` | `false` | Fail the build if any finding reaches the warning threshold. Critical findings count too, also with `failOnError=false`. |
-| `failOnScanError` | `failOnScanError` | `false` | Fail the build and list the affected paths if a file cannot be read or analyzed, or a directory cannot be visited. Intentional skips such as excluded directories, binary files, and files over the size limit do not count. |
+| `failOnScanError` | `failOnScanError` | `true` | Fail the build and list the affected paths if a file cannot be read or analyzed (for example for lack of memory), or a directory cannot be visited. Intentional skips such as excluded directories, binary files, and files over the size limit do not count. The CLI option is `--fail-on-scan-error`. |
 
-Enable this policy with `mvn facepalm:scan -DfailOnScanError=true`. It applies independently of the finding thresholds.
+Turn this policy off with `mvn facepalm:scan -DfailOnScanError=false` to report the affected paths as warnings and continue, for example for a directory the build user cannot read; excluding it with `skipDirs` keeps the policy on. It applies independently of the finding thresholds.
 
 ## Advanced Configuration
 
@@ -97,7 +97,7 @@ Noise reduction settings.
 <plugin>
     <groupId>dev.nichar</groupId>
     <artifactId>facepalm-maven-plugin</artifactId>
-    <version>1.1.0</version>
+    <version>1.1.1</version>
     <configuration>
         <errorThreshold>85</errorThreshold>
         <failOnWarnings>true</failOnWarnings>

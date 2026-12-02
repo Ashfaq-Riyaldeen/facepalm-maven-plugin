@@ -14,8 +14,11 @@ import dev.nichar.facepalm.FacepalmConfig;
 import dev.nichar.facepalm.TestContainer;
 import dev.nichar.facepalm.engine.FileContext;
 import dev.nichar.facepalm.engine.Finding;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -165,6 +168,42 @@ class RegexSecretExtractorTest {
 
         assertThat(findings).extracting(Finding::getPatternName)
             .containsExactlyInAnyOrder("GitHub Token", "Generic Password Assignment");
+    }
+
+    /**
+     * The matchers are reused from line to line (#441): every match of a pattern on a long line is found, and so is
+     * every match on the following lines, each at its own line number.
+     */
+    @Test
+    void reused_matchers_find_every_match_on_every_line() {
+        final var random = new Random(441);
+        final var first = "ghp_" + random(random, ALPHANUMERIC, 36);
+        final var second = "ghp_" + random(random, ALPHANUMERIC, 36);
+        final var third = "ghp_" + random(random, ALPHANUMERIC, 36);
+        final var longLine = "var a=1;".repeat(2000) + " token=" + first + " other=" + second;
+
+        final var findings = extract(longLine, "plain text", "token=" + third);
+
+        assertThat(findings).extracting(Finding::getSecretValue, Finding::getLineNumber)
+            .containsExactlyInAnyOrder(tuple(first, 1), tuple(second, 1), tuple(third, 3));
+    }
+
+    /**
+     * The deduplication hash is in the reports: the lower-case hex SHA-256 of pattern name and value, the same as
+     * before
+     * it was formatted with {@code HexFormat} (#441).
+     */
+    @Test
+    void deduplication_hash_is_the_lower_case_sha256_of_pattern_and_value() throws Exception {
+        final var finding = extract("db.password=Sup3rS3cretValue1").get(0);
+
+        final var digest = MessageDigest.getInstance("SHA-256")
+            .digest((finding.getPatternName() + finding.getSecretValue()).getBytes(StandardCharsets.UTF_8));
+        final var expected = new StringBuilder();
+        for (final var b : digest) {
+            expected.append(String.format(Locale.ROOT, "%02x", b));
+        }
+        assertThat(finding.getDeduplicationHash()).isEqualTo(expected.toString());
     }
 
     private static String random(final Random random, final String alphabet, final int length) {

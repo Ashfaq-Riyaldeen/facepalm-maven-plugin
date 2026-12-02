@@ -1,0 +1,444 @@
+# Findings of the CLI on the End-to-End corpus (#440): compared on every run of the "Findings on the Corpus" job of
+# bench.yaml, which fails when a single finding differs. When a change alters results on purpose (a new pattern, a
+# scoring fix), rewrite this file with `bench-e2e.py findings --update` and explain the diff in the pull request.
+# Columns: scenario, path, line, pattern, severity, score, risk, confidence, adjustments (risk/confidence).
+full	generated/small/000/file00009.py	31	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/000/file00019.py	35	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.57) +10/+20
+full	generated/small/000/file00047.txt	8	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20; Documentation/Log File -30/-40
+full	generated/small/000/file00065.xml	2	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.70) +10/+20
+full	generated/small/001/file00168.js	12	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20
+full	generated/small/001/file00191.kt	6	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.77) +10/+20
+full	generated/small/003/file00345.xml	48	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.88) +10/+20
+full	generated/small/003/file00362.yaml	6	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/003/file00391.kt	13	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20
+full	generated/small/004/file00415.xml	7	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.82) +10/+20
+full	generated/small/005/file00507.txt	9	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.70) +10/+20; Documentation/Log File -30/-40
+full	generated/small/005/file00519.py	20	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.63) +10/+20
+full	generated/small/005/file00579.py	6	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.62) +10/+20
+full	generated/small/007/file00722.yaml	44	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.62) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/007/file00767.txt	19	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20; Documentation/Log File -30/-40
+full	generated/small/008/file00886.md	8	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (5.02) +10/+20; Documentation/Log File -30/-40
+full	generated/small/009/file00946.md	17	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.57) +10/+20; Documentation/Log File -30/-40
+full	generated/small/009/file00961.kt	17	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.77) +10/+20
+full	generated/small/009/file00964.json	48	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.67) +10/+20
+full	generated/small/010/file01056.md	22	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.72) +10/+20; Documentation/Log File -30/-40
+full	generated/small/010/file01070.java	13	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20
+full	generated/small/011/file01114.json	51	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20
+full	generated/small/011/file01174.json	44	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20
+full	generated/small/013/file01306.md	23	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20; Documentation/Log File -30/-40
+full	generated/small/013/file01321.kt	10	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20
+full	generated/small/013/file01324.json	23	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.92) +10/+20
+full	generated/small/013/file01338.js	30	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/013/file01339.py	43	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.70) +10/+20
+full	generated/small/013/file01378.js	11	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20
+full	generated/small/013/file01387.txt	15	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.77) +10/+20; Documentation/Log File -30/-40
+full	generated/small/014/file01436.md	28	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20; Documentation/Log File -30/-40
+full	generated/small/014/file01444.json	1	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.67) +10/+20
+full	generated/small/015/file01570.java	12	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (5.00) +10/+20
+full	generated/small/016/file01634.json	27	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20
+full	generated/small/016/file01673.properties	44	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.77) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/016/file01695.xml	30	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.97) +10/+20
+full	generated/small/016/file01699.py	33	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20
+full	generated/small/017/file01717.txt	26	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.83) +10/+20; Documentation/Log File -30/-40
+full	generated/small/017/file01742.yaml	27	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/017/file01770.java	54	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.92) +10/+20
+full	generated/small/017/file01790.java	8	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.70) +10/+20
+full	generated/small/018/file01848.js	4	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.95) +10/+20
+full	generated/small/018/file01868.js	23	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.51) +10/+20
+full	generated/small/019/file01913.properties	45	Generic API Key Assignment	WARNING	69.2	80	90	Base Pattern Match +65/+70; High Risk Configuration File +15/+20
+full	generated/small/019/file01964.json	38	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.92) +10/+20
+full	generated/small/020/file02077.txt	49	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.95) +10/+20; Documentation/Log File -30/-40
+full	generated/small/020/file02086.md	44	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.60) +10/+20; Documentation/Log File -30/-40
+full	generated/small/021/file02113.properties	10	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.92) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/021/file02166.md	26	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.63) +10/+20; Documentation/Log File -30/-40
+full	generated/small/022/file02213.properties	9	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.53) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/022/file02251.kt	3	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/023/file02300.java	9	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20
+full	generated/small/023/file02377.txt	11	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.82) +10/+20; Documentation/Log File -30/-40
+full	generated/small/023/file02390.java	21	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.58) +10/+20
+full	generated/small/025/file02501.kt	3	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20
+full	generated/small/025/file02502.yaml	4	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.83) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/027/file02750.java	28	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20
+full	generated/small/028/file02878.js	5	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20
+full	generated/small/029/file02917.txt	14	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.72) +10/+20; Documentation/Log File -30/-40
+full	generated/small/029/file02924.json	11	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20
+full	generated/small/029/file02942.yaml	52	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.97) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/031/file03154.json	42	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20
+full	generated/small/031/file03159.py	8	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.83) +10/+20
+full	generated/small/031/file03187.txt	9	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.70) +10/+20; Documentation/Log File -30/-40
+full	generated/small/032/file03229.py	44	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.88) +10/+20
+full	generated/small/032/file03239.py	7	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (5.07) +10/+20
+full	generated/small/033/file03330.java	7	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (5.02) +10/+20
+full	generated/small/033/file03337.txt	31	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.83) +10/+20; Documentation/Log File -30/-40
+full	generated/small/033/file03359.py	23	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20
+full	generated/small/034/file03407.txt	10	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.83) +10/+20; Documentation/Log File -30/-40
+full	generated/small/034/file03445.xml	32	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20
+full	generated/small/034/file03474.json	40	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/034/file03480.java	30	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.58) +10/+20
+full	generated/small/036/file03607.txt	30	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20; Documentation/Log File -30/-40
+full	generated/small/036/file03621.kt	2	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.67) +10/+20
+full	generated/small/037/file03756.md	11	Generic API Key Assignment	INFO	15.8	35	30	Base Pattern Match +65/+70; Documentation/Log File -30/-40
+full	generated/small/038/file03857.txt	2	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.95) +10/+20; Documentation/Log File -30/-40
+full	generated/small/038/file03867.txt	18	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.97) +10/+20; Documentation/Log File -30/-40
+full	generated/small/039/file03925.xml	28	Generic API Key Assignment	WARNING	47.800000000000004	65	70	Base Pattern Match +65/+70
+full	generated/small/039/file03967.txt	2	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20; Documentation/Log File -30/-40
+full	generated/small/041/file04106.md	23	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (5.02) +10/+20; Documentation/Log File -30/-40
+full	generated/small/041/file04144.json	51	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/041/file04149.py	13	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.82) +10/+20
+full	generated/small/041/file04195.xml	13	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.87) +10/+20
+full	generated/small/042/file04250.java	11	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20
+full	generated/small/042/file04299.py	3	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.63) +10/+20
+full	generated/small/043/file04336.md	15	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20; Documentation/Log File -30/-40
+full	generated/small/043/file04388.js	13	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.95) +10/+20
+full	generated/small/044/file04448.js	30	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20
+full	generated/small/045/file04560.java	22	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20
+full	generated/small/046/file04625.xml	3	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20
+full	generated/small/046/file04629.py	42	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20
+full	generated/small/047/file04722.yaml	10	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.82) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/047/file04728.js	16	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (5.02) +10/+20
+full	generated/small/047/file04755.xml	15	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.83) +10/+20
+full	generated/small/048/file04802.yaml	11	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.65) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/048/file04819.py	31	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/049/file04923.properties	4	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.97) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/050/file05074.json	5	Generic API Key Assignment	WARNING	47.800000000000004	65	70	Base Pattern Match +65/+70
+full	generated/small/050/file05084.json	28	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (5.00) +10/+20
+full	generated/small/050/file05085.xml	11	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.93) +10/+20
+full	generated/small/051/file05184.json	30	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/052/file05226.md	6	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.58) +10/+20; Documentation/Log File -30/-40
+full	generated/small/052/file05237.txt	13	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20; Documentation/Log File -30/-40
+full	generated/small/052/file05251.kt	29	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/053/file05307.txt	12	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20; Documentation/Log File -30/-40
+full	generated/small/053/file05343.properties	27	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.62) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/053/file05390.java	6	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/054/file05452.yaml	12	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.95) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/054/file05492.yaml	36	Generic API Key Assignment	WARNING	69.2	80	90	Base Pattern Match +65/+70; High Risk Configuration File +15/+20
+full	generated/small/054/file05494.json	39	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.82) +10/+20
+full	generated/small/055/file05598.js	7	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.72) +10/+20
+full	generated/small/056/file05642.yaml	13	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.70) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/057/file05726.md	26	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20; Documentation/Log File -30/-40
+full	generated/small/057/file05727.txt	1	Generic API Key Assignment	INFO	15.8	35	30	Base Pattern Match +65/+70; Documentation/Log File -30/-40
+full	generated/small/059/file05917.txt	12	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20; Documentation/Log File -30/-40
+full	generated/small/059/file05935.xml	24	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20
+full	generated/small/059/file05994.json	39	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.83) +10/+20
+full	generated/small/060/file06045.xml	9	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.72) +10/+20
+full	generated/small/060/file06087.txt	3	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.67) +10/+20; Documentation/Log File -30/-40
+full	generated/small/061/file06119.py	41	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20
+full	generated/small/062/file06266.md	24	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.59) +10/+20; Documentation/Log File -30/-40
+full	generated/small/063/file06303.properties	9	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.57) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/063/file06310.java	9	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.72) +10/+20
+full	generated/small/063/file06337.txt	4	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20; Documentation/Log File -30/-40
+full	generated/small/064/file06406.md	33	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20; Documentation/Log File -30/-40
+full	generated/small/064/file06441.kt	5	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (5.07) +10/+20
+full	generated/small/064/file06449.py	17	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.87) +10/+20
+full	generated/small/065/file06524.json	25	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.72) +10/+20
+full	generated/small/065/file06535.xml	31	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.63) +10/+20
+full	generated/small/065/file06543.properties	9	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/066/file06637.txt	7	Generic API Key Assignment	INFO	15.8	35	30	Base Pattern Match +65/+70; Documentation/Log File -30/-40
+full	generated/small/066/file06689.py	3	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.82) +10/+20
+full	generated/small/067/file06775.xml	14	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.93) +10/+20
+full	generated/small/069/file06939.py	18	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20
+full	generated/small/069/file06962.yaml	12	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.63) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/069/file06990.java	25	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.60) +10/+20
+full	generated/small/070/file07052.yaml	42	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/070/file07058.js	8	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.58) +10/+20
+full	generated/small/071/file07123.properties	6	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (5.02) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/071/file07163.properties	10	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/072/file07224.json	20	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.63) +10/+20
+full	generated/small/072/file07270.java	3	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20
+full	generated/small/073/file07318.js	44	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20
+full	generated/small/073/file07336.md	10	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.65) +10/+20; Documentation/Log File -30/-40
+full	generated/small/073/file07365.xml	11	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.87) +10/+20
+full	generated/small/074/file07433.properties	5	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.82) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/076/file07657.txt	1	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.87) +10/+20; Documentation/Log File -30/-40
+full	generated/small/076/file07687.txt	16	Generic API Key Assignment	INFO	15.8	35	30	Base Pattern Match +65/+70; Documentation/Log File -30/-40
+full	generated/small/077/file07770.java	21	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20
+full	generated/small/078/file07801.kt	13	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.72) +10/+20
+full	generated/small/078/file07803.properties	14	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/078/file07866.md	47	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.65) +10/+20; Documentation/Log File -30/-40
+full	generated/small/078/file07872.yaml	17	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/078/file07879.py	15	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/079/file07920.java	5	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.60) +10/+20
+full	generated/small/079/file07937.txt	18	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.97) +10/+20; Documentation/Log File -30/-40
+full	generated/small/080/file08056.md	13	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.63) +10/+20; Documentation/Log File -30/-40
+full	generated/small/080/file08092.yaml	30	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/080/file08098.js	37	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.82) +10/+20
+full	generated/small/081/file08114.json	10	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20
+full	generated/small/081/file08163.properties	54	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.65) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/081/file08181.kt	9	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.92) +10/+20
+full	generated/small/082/file08211.kt	16	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20
+full	generated/small/082/file08235.xml	11	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.62) +10/+20
+full	generated/small/083/file08358.js	12	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.72) +10/+20
+full	generated/small/083/file08366.md	7	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.87) +10/+20; Documentation/Log File -30/-40
+full	generated/small/084/file08414.json	21	Generic API Key Assignment	WARNING	47.800000000000004	65	70	Base Pattern Match +65/+70
+full	generated/small/085/file08501.kt	36	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.65) +10/+20
+full	generated/small/086/file08619.py	26	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.67) +10/+20
+full	generated/small/087/file08739.py	19	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.92) +10/+20
+full	generated/small/089/file08914.json	6	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20
+full	generated/small/090/file09055.xml	5	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20
+full	generated/small/091/file09166.md	8	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.88) +10/+20; Documentation/Log File -30/-40
+full	generated/small/091/file09177.txt	1	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20; Documentation/Log File -30/-40
+full	generated/small/092/file09237.txt	51	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.95) +10/+20; Documentation/Log File -30/-40
+full	generated/small/093/file09338.js	30	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.77) +10/+20
+full	generated/small/093/file09340.java	17	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20
+full	generated/small/093/file09349.py	2	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.97) +10/+20
+full	generated/small/093/file09356.md	7	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20; Documentation/Log File -30/-40
+full	generated/small/093/file09360.java	14	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20
+full	generated/small/093/file09388.js	10	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.77) +10/+20
+full	generated/small/093/file09396.md	35	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20; Documentation/Log File -30/-40
+full	generated/small/094/file09408.js	8	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.87) +10/+20
+full	generated/small/094/file09465.xml	15	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.77) +10/+20
+full	generated/small/094/file09481.kt	7	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.67) +10/+20
+full	generated/small/095/file09540.java	12	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.67) +10/+20
+full	generated/small/095/file09591.kt	8	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/096/file09660.java	52	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.63) +10/+20
+full	generated/small/096/file09669.py	1	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (5.05) +10/+20
+full	generated/small/097/file09798.js	36	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/098/file09827.txt	34	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20; Documentation/Log File -30/-40
+full	generated/small/099/file09906.md	8	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20; Documentation/Log File -30/-40
+full	generated/small/100/file10015.xml	23	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20
+full	generated/small/100/file10039.py	13	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20
+full	generated/small/101/file10111.kt	27	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20
+full	generated/small/101/file10165.xml	6	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.62) +10/+20
+full	generated/small/101/file10191.kt	17	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.62) +10/+20
+full	generated/small/102/file10262.yaml	5	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/102/file10268.js	2	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/102/file10293.properties	2	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/103/file10308.js	21	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20
+full	generated/small/103/file10319.py	1	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.60) +10/+20
+full	generated/small/103/file10335.xml	22	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20
+full	generated/small/103/file10384.json	39	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/104/file10407.txt	8	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.67) +10/+20; Documentation/Log File -30/-40
+full	generated/small/104/file10431.kt	3	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.83) +10/+20
+full	generated/small/104/file10433.properties	8	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.83) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/105/file10517.txt	13	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20; Documentation/Log File -30/-40
+full	generated/small/105/file10585.xml	21	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/106/file10615.xml	39	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.77) +10/+20
+full	generated/small/106/file10692.yaml	34	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (5.00) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/107/file10760.java	14	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20
+full	generated/small/107/file10768.js	8	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.70) +10/+20
+full	generated/small/108/file10802.yaml	11	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/108/file10812.yaml	28	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.63) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/109/file10912.yaml	23	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/109/file10931.kt	1	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20
+full	generated/small/109/file10943.properties	13	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.63) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/109/file10979.py	1	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.82) +10/+20
+full	generated/small/110/file11000.java	11	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/110/file11034.json	5	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.65) +10/+20
+full	generated/small/110/file11055.xml	20	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.87) +10/+20
+full	generated/small/110/file11066.md	12	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.92) +10/+20; Documentation/Log File -30/-40
+full	generated/small/111/file11172.yaml	26	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (5.00) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/112/file11241.kt	45	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.60) +10/+20
+full	generated/small/112/file11263.properties	3	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.63) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/113/file11310.java	19	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.60) +10/+20
+full	generated/small/113/file11332.yaml	8	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.83) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/114/file11441.kt	24	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20
+full	generated/small/114/file11448.js	21	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20
+full	generated/small/114/file11474.json	2	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20
+full	generated/small/115/file11595.xml	2	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.77) +10/+20
+full	generated/small/116/file11666.md	9	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.88) +10/+20; Documentation/Log File -30/-40
+full	generated/small/116/file11676.md	25	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20; Documentation/Log File -30/-40
+full	generated/small/116/file11697.txt	12	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20; Documentation/Log File -30/-40
+full	generated/small/117/file11746.md	28	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.95) +10/+20; Documentation/Log File -30/-40
+full	generated/small/117/file11780.java	1	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.72) +10/+20
+full	generated/small/118/file11851.kt	23	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.82) +10/+20
+full	generated/small/118/file11892.yaml	22	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.97) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/119/file11948.js	7	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/119/file11972.yaml	11	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.82) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/120/file12082.yaml	11	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.55) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/121/file12112.yaml	19	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/121/file12172.yaml	25	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.95) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/122/file12204.json	17	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.65) +10/+20
+full	generated/small/123/file12305.xml	4	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.83) +10/+20
+full	generated/small/123/file12340.java	27	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.97) +10/+20
+full	generated/small/123/file12388.js	20	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/124/file12404.json	3	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.87) +10/+20
+full	generated/small/124/file12429.py	8	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.70) +10/+20
+full	generated/small/124/file12437.txt	1	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.65) +10/+20; Documentation/Log File -30/-40
+full	generated/small/125/file12584.json	41	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20
+full	generated/small/125/file12589.py	31	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (5.02) +10/+20
+full	generated/small/127/file12739.py	10	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20
+full	generated/small/127/file12757.txt	16	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20; Documentation/Log File -30/-40
+full	generated/small/127/file12787.txt	7	Generic API Key Assignment	INFO	15.8	35	30	Base Pattern Match +65/+70; Documentation/Log File -30/-40
+full	generated/small/128/file12841.kt	31	Generic API Key Assignment	WARNING	47.800000000000004	65	70	Base Pattern Match +65/+70
+full	generated/small/128/file12852.yaml	39	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/129/file12997.txt	8	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.97) +10/+20; Documentation/Log File -30/-40
+full	generated/small/130/file13095.xml	2	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.82) +10/+20
+full	generated/small/132/file13224.json	20	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20
+full	generated/small/132/file13278.js	9	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.60) +10/+20
+full	generated/small/133/file13361.kt	15	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20
+full	generated/small/133/file13367.txt	11	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.72) +10/+20; Documentation/Log File -30/-40
+full	generated/small/134/file13404.json	2	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.95) +10/+20
+full	generated/small/135/file13508.js	37	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.67) +10/+20
+full	generated/small/135/file13549.py	27	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.92) +10/+20
+full	generated/small/136/file13635.xml	35	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.72) +10/+20
+full	generated/small/136/file13692.yaml	6	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.88) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/137/file13755.xml	7	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20
+full	generated/small/139/file13959.py	38	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/139/file13963.properties	11	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.87) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/139/file13988.js	3	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.67) +10/+20
+full	generated/small/141/file14110.java	7	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.63) +10/+20
+full	generated/small/141/file14186.md	26	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20; Documentation/Log File -30/-40
+full	generated/small/142/file14294.json	24	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20
+full	generated/small/143/file14316.md	27	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20; Documentation/Log File -30/-40
+full	generated/small/143/file14331.kt	14	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20
+full	generated/small/143/file14371.kt	39	Generic API Key Assignment	WARNING	47.800000000000004	65	70	Base Pattern Match +65/+70
+full	generated/small/143/file14372.yaml	15	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/143/file14379.py	9	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.63) +10/+20
+full	generated/small/144/file14488.js	9	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.62) +10/+20
+full	generated/small/145/file14555.xml	42	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.65) +10/+20
+full	generated/small/145/file14595.xml	30	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/146/file14624.json	25	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.65) +10/+20
+full	generated/small/148/file14866.md	20	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20; Documentation/Log File -30/-40
+full	generated/small/148/file14879.py	31	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20
+full	generated/small/149/file14949.py	24	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20
+full	generated/small/149/file14980.java	34	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.63) +10/+20
+full	generated/small/150/file15052.yaml	40	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.92) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/150/file15062.yaml	16	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.87) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/150/file15074.json	20	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.97) +10/+20
+full	generated/small/150/file15091.kt	16	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/151/file15109.py	10	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.58) +10/+20
+full	generated/small/151/file15130.java	15	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.83) +10/+20
+full	generated/small/152/file15264.json	6	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.83) +10/+20
+full	generated/small/153/file15300.java	28	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.51) +10/+20
+full	generated/small/153/file15305.xml	20	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20
+full	generated/small/153/file15349.py	7	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.72) +10/+20
+full	generated/small/153/file15351.kt	4	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.53) +10/+20
+full	generated/small/153/file15374.json	13	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20
+full	generated/small/155/file15535.xml	36	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.57) +10/+20
+full	generated/small/156/file15640.java	37	Generic API Key Assignment	WARNING	47.800000000000004	65	70	Base Pattern Match +65/+70
+full	generated/small/156/file15695.xml	29	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.67) +10/+20
+full	generated/small/157/file15715.xml	34	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/157/file15721.kt	7	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/157/file15741.kt	7	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.55) +10/+20
+full	generated/small/158/file15812.yaml	2	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.60) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/158/file15884.json	4	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20
+full	generated/small/159/file15910.java	32	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20
+full	generated/small/159/file15956.md	18	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20; Documentation/Log File -30/-40
+full	generated/small/159/file15988.js	38	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20
+full	generated/small/159/file15990.java	13	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.55) +10/+20
+full	generated/small/160/file16053.properties	10	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/160/file16094.json	20	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20
+full	generated/small/162/file16204.json	18	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.77) +10/+20
+full	generated/small/162/file16208.js	3	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20
+full	generated/small/162/file16236.md	19	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.97) +10/+20; Documentation/Log File -30/-40
+full	generated/small/162/file16241.kt	35	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/162/file16253.properties	2	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/163/file16307.txt	4	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.92) +10/+20; Documentation/Log File -30/-40
+full	generated/small/163/file16327.txt	1	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20; Documentation/Log File -30/-40
+full	generated/small/164/file16438.js	4	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.83) +10/+20
+full	generated/small/164/file16469.py	12	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.82) +10/+20
+full	generated/small/165/file16575.xml	12	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20
+full	generated/small/165/file16588.js	38	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.83) +10/+20
+full	generated/small/165/file16599.py	30	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.55) +10/+20
+full	generated/small/166/file16620.java	20	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.55) +10/+20
+full	generated/small/166/file16663.properties	35	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/166/file16664.json	23	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.83) +10/+20
+full	generated/small/166/file16669.py	30	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.63) +10/+20
+full	generated/small/166/file16695.xml	31	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20
+full	generated/small/167/file16717.txt	21	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.97) +10/+20; Documentation/Log File -30/-40
+full	generated/small/167/file16764.json	25	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20
+full	generated/small/167/file16791.kt	10	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/168/file16809.py	2	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.85) +10/+20
+full	generated/small/168/file16833.properties	19	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/168/file16848.js	37	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20
+full	generated/small/168/file16850.java	49	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.52) +10/+20
+full	generated/small/168/file16884.json	11	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.57) +10/+20
+full	generated/small/169/file16937.txt	6	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20; Documentation/Log File -30/-40
+full	generated/small/170/file17057.txt	15	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.60) +10/+20; Documentation/Log File -30/-40
+full	generated/small/170/file17061.kt	17	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.62) +10/+20
+full	generated/small/171/file17100.java	21	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.67) +10/+20
+full	generated/small/171/file17129.py	23	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.82) +10/+20
+full	generated/small/171/file17179.py	38	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.92) +10/+20
+full	generated/small/171/file17197.txt	6	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20; Documentation/Log File -30/-40
+full	generated/small/172/file17230.java	12	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.88) +10/+20
+full	generated/small/172/file17252.yaml	30	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/172/file17267.txt	33	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.75) +10/+20; Documentation/Log File -30/-40
+full	generated/small/174/file17445.xml	30	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20
+full	generated/small/175/file17529.py	16	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/176/file17608.js	3	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/176/file17693.properties	20	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/177/file17710.java	4	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.52) +10/+20
+full	generated/small/177/file17737.txt	27	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.51) +10/+20; Documentation/Log File -30/-40
+full	generated/small/179/file17926.md	11	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20; Documentation/Log File -30/-40
+full	generated/small/179/file17970.java	31	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20
+full	generated/small/179/file17972.yaml	17	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.67) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/179/file17975.xml	6	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20
+full	generated/small/180/file18062.yaml	47	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/180/file18072.yaml	2	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.88) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/180/file18090.java	3	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.67) +10/+20
+full	generated/small/181/file18103.properties	2	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.67) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/181/file18118.js	7	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.70) +10/+20
+full	generated/small/181/file18176.md	9	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.92) +10/+20; Documentation/Log File -30/-40
+full	generated/small/182/file18294.json	6	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20
+full	generated/small/183/file18357.txt	6	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.67) +10/+20; Documentation/Log File -30/-40
+full	generated/small/184/file18450.java	15	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20
+full	generated/small/184/file18471.kt	3	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/184/file18479.py	22	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.72) +10/+20
+full	generated/small/184/file18489.py	14	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (5.00) +10/+20
+full	generated/small/185/file18542.yaml	1	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/186/file18603.properties	10	Generic API Key Assignment	WARNING	69.2	80	90	Base Pattern Match +65/+70; High Risk Configuration File +15/+20
+full	generated/small/186/file18667.txt	20	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.68) +10/+20; Documentation/Log File -30/-40
+full	generated/small/187/file18704.json	26	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.70) +10/+20
+full	generated/small/187/file18719.py	33	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.72) +10/+20
+full	generated/small/187/file18747.txt	29	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.63) +10/+20; Documentation/Log File -30/-40
+full	generated/small/187/file18771.kt	4	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.95) +10/+20
+full	generated/small/188/file18815.xml	25	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20
+full	generated/small/188/file18855.xml	13	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/189/file18957.txt	16	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.67) +10/+20; Documentation/Log File -30/-40
+full	generated/small/190/file19006.md	34	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.60) +10/+20; Documentation/Log File -30/-40
+full	generated/small/190/file19036.md	28	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20; Documentation/Log File -30/-40
+full	generated/small/190/file19058.js	4	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20
+full	generated/small/191/file19152.yaml	11	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.83) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/191/file19197.txt	24	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.58) +10/+20; Documentation/Log File -30/-40
+full	generated/small/193/file19376.md	24	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.78) +10/+20; Documentation/Log File -30/-40
+full	generated/small/194/file19433.properties	2	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.63) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/195/file19520.java	38	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.62) +10/+20
+full	generated/small/195/file19527.txt	27	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.87) +10/+20; Documentation/Log File -30/-40
+full	generated/small/195/file19560.java	3	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.97) +10/+20
+full	generated/small/195/file19566.md	8	Generic API Key Assignment	INFO	15.8	35	30	Base Pattern Match +65/+70; Documentation/Log File -30/-40
+full	generated/small/195/file19585.xml	24	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.80) +10/+20
+full	generated/small/195/file19586.md	15	Generic API Key Assignment	INFO	26.2	45	50	Base Pattern Match +65/+70; High Entropy (4.90) +10/+20; Documentation/Log File -30/-40
+full	generated/small/195/file19592.yaml	34	Generic API Key Assignment	ERROR	84.8	90	100	Base Pattern Match +65/+70; High Entropy (4.63) +10/+20; High Risk Configuration File +15/+20
+full	generated/small/196/file19618.js	1	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.72) +10/+20
+full	generated/small/196/file19680.java	20	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.87) +10/+20
+full	generated/small/198/file19881.kt	8	Generic API Key Assignment	WARNING	63.0	75	90	Base Pattern Match +65/+70; High Entropy (4.73) +10/+20
+full	spring-framework/framework-docs/modules/ROOT/pages/core/beans/dependencies/factory-properties-detailed.adoc	26	Generic Password Assignment	INFO	28.0	50	40	Base Pattern Match +50/+40
+full	spring-framework/framework-docs/modules/ROOT/pages/core/beans/environment.adoc	105	Generic Password Assignment	INFO	28.8	60	0	Base Pattern Match +50/+40; High Entropy (3.75) +10/+20; Dummy Keyword Discount +0/-80
+full	spring-framework/framework-docs/modules/ROOT/pages/core/beans/factory-extension.adoc	339	Generic Password Assignment	WARNING	40.8	60	60	Base Pattern Match +50/+40; High Entropy (3.84) +10/+20
+full	spring-framework/framework-docs/modules/ROOT/pages/languages/kotlin/spring-projects-in.adoc	179	Generic Password Assignment	INFO	28.0	50	40	Base Pattern Match +50/+40
+full	spring-framework/framework-docs/modules/ROOT/pages/rsocket.adoc	780	Generic Password Assignment	INFO	20.0	50	0	Base Pattern Match +50/+40; Mock Context Keywords Found +0/-40
+full	spring-framework/framework-docs/modules/ROOT/pages/testing/testcontext-framework/web-scoped-beans.adoc	33	Generic Password Assignment	INFO	0.0	0	0	Base Pattern Match +50/+40; Interpolation/Placeholder Shield -50/-100
+full	spring-framework/framework-docs/modules/ROOT/pages/web/webflux/controller/ann-methods/jackson.adoc	46	Generic Password Assignment	INFO	20.0	50	0	Base Pattern Match +50/+40; Low Entropy (2.75) +0/-40
+full	spring-framework/framework-docs/modules/ROOT/pages/web/webmvc/mvc-controller/ann-methods/jackson.adoc	45	Generic Password Assignment	INFO	20.0	50	0	Base Pattern Match +50/+40; Low Entropy (2.75) +0/-40
+full	spring-framework/framework-docs/modules/ROOT/pages/web/websocket/fallback.adoc	54	Generic Password Assignment	WARNING	40.8	60	60	Base Pattern Match +50/+40; High Entropy (3.39) +10/+20
+full	spring-framework/framework-docs/modules/ROOT/pages/web/websocket/fallback.adoc	55	Generic Password Assignment	INFO	20.0	50	0	Base Pattern Match +50/+40; Mock Context Keywords Found +0/-40
+full	spring-framework/framework-docs/modules/ROOT/pages/web/websocket/fallback.adoc	56	Generic Password Assignment	INFO	32.8	60	20	Base Pattern Match +50/+40; High Entropy (3.39) +10/+20; Mock Context Keywords Found +0/-40
+full	spring-framework/framework-docs/modules/ROOT/pages/web/websocket/stomp/handle-annotations.adoc	22	Generic Password Assignment	INFO	32.8	60	20	Base Pattern Match +50/+40; High Entropy (3.39) +10/+20; Mock Context Keywords Found +0/-40
+full	spring-framework/framework-docs/modules/ROOT/pages/web/websocket/stomp/user-destination.adoc	19	Generic Password Assignment	INFO	28.0	50	40	Base Pattern Match +50/+40
+full	spring-framework/spring-aop/src/main/java/org/springframework/aop/aspectj/AspectJAdviceParameterNameDiscoverer.java	597	Generic API Key Assignment	WARNING	71.80000000000001	85	70	Base Pattern Match +65/+70; Production Path Marker +20/+0
+full	spring-framework/spring-beans/src/main/java/org/springframework/beans/factory/support/DefaultListableBeanFactory.java	2087	Generic Password Assignment	INFO	39.2	70	0	Base Pattern Match +50/+40; Low Entropy (2.75) +0/-40; Production Path Marker +20/+0
+full	spring-framework/spring-context-support/src/main/java/org/springframework/mail/javamail/JavaMailSenderImpl.java	239	Generic Password Assignment	INFO	39.2	70	0	Base Pattern Match +50/+40; Low Entropy (2.75) +0/-40; Production Path Marker +20/+0
+full	spring-framework/spring-context-support/src/test/java/org/springframework/mail/javamail/JavaMailSenderTests.java	522	Generic Password Assignment	INFO	3.2	20	0	Base Pattern Match +50/+40; Low Entropy (2.75) +0/-40; Test/Mock Path Marker -30/-20
+full	spring-framework/spring-context/src/test/java/org/springframework/validation/beanvalidation/SpringValidatorAdapterTests.java	295	Generic Password Assignment	INFO	3.2	20	0	Base Pattern Match +50/+40; Low Entropy (2.75) +0/-40; Test/Mock Path Marker -30/-20
+full	spring-framework/spring-context/src/test/java/org/springframework/validation/beanvalidation/SpringValidatorAdapterTests.java	303	Generic Password Assignment	INFO	7.2	20	20	Base Pattern Match +50/+40; Test/Mock Path Marker -30/-20
+full	spring-framework/spring-core/src/main/java/org/springframework/cglib/transform/MethodFilterTransformer.java	39	Generic Password Assignment	INFO	3.2	20	0	Base Pattern Match +50/+40; Production Path Marker +20/+0; Code or Format Description -50/-100
+full	spring-framework/spring-expression/src/main/java/org/springframework/expression/spel/standard/InternalSpelExpressionParser.java	553	Generic API Key Assignment	WARNING	71.80000000000001	85	70	Base Pattern Match +65/+70; Production Path Marker +20/+0
+full	spring-framework/spring-jdbc/src/main/java/org/springframework/jdbc/datasource/AbstractDriverBasedDataSource.java	84	Generic Password Assignment	INFO	39.2	70	0	Base Pattern Match +50/+40; Low Entropy (2.75) +0/-40; Production Path Marker +20/+0
+full	spring-framework/spring-jdbc/src/main/java/org/springframework/jdbc/datasource/LazyConnectionDataSourceProxy.java	323	Generic Password Assignment	INFO	39.2	70	0	Base Pattern Match +50/+40; Low Entropy (2.75) +0/-40; Production Path Marker +20/+0
+full	spring-framework/spring-jdbc/src/main/java/org/springframework/jdbc/datasource/UserCredentialsDataSourceAdapter.java	51	Generic Password Assignment	WARNING	47.2	70	40	Base Pattern Match +50/+40; Production Path Marker +20/+0
+full	spring-framework/spring-jdbc/src/main/java/org/springframework/jdbc/datasource/UserCredentialsDataSourceAdapter.java	99	Generic Password Assignment	INFO	39.2	70	0	Base Pattern Match +50/+40; Low Entropy (2.75) +0/-40; Production Path Marker +20/+0
+full	spring-framework/spring-jdbc/src/test/java/org/springframework/jdbc/datasource/DelegatingDataSourceTests.java	55	Generic Password Assignment	INFO	3.2	20	0	Base Pattern Match +50/+40; Low Entropy (2.75) +0/-40; Test/Mock Path Marker -30/-20
+full	spring-framework/spring-jms/src/main/java/org/springframework/jms/connection/UserCredentialsConnectionFactoryAdapter.java	115	Generic Password Assignment	INFO	39.2	70	0	Base Pattern Match +50/+40; Low Entropy (2.75) +0/-40; Production Path Marker +20/+0
+full	spring-framework/spring-jms/src/main/java/org/springframework/jms/connection/UserCredentialsConnectionFactoryAdapter.java	59	Generic Password Assignment	WARNING	47.2	70	40	Base Pattern Match +50/+40; Production Path Marker +20/+0
+full	spring-framework/spring-test/src/main/java/org/springframework/test/context/bean/override/BeanOverrideBeanFactoryPostProcessor.java	412	Generic Password Assignment	INFO	12.8	40	0	Base Pattern Match +50/+40; Low Entropy (2.75) +0/-40; Production Path Marker +20/+0; Test/Mock Path Marker -30/-20
+full	spring-framework/spring-web/src/main/java/org/springframework/http/codec/multipart/PartEventHttpMessageReader.java	169	Generic API Key Assignment	INFO	9.8	35	0	Base Pattern Match +65/+70; Production Path Marker +20/+0; Interpolation/Placeholder Shield -50/-100
+full	spring-framework/spring-web/src/main/java/org/springframework/web/util/WhatWgUrlParser.java	1024	Generic Password Assignment	WARNING	47.2	70	40	Base Pattern Match +50/+40; Production Path Marker +20/+0
+full	spring-framework/spring-web/src/main/java/org/springframework/web/util/WhatWgUrlParser.java	972	Generic Password Assignment	WARNING	47.2	70	40	Base Pattern Match +50/+40; Production Path Marker +20/+0
+full	spring-framework/spring-webflux/src/test/java/org/springframework/web/reactive/function/BodyExtractorsTests.java	448	Generic Password Assignment	INFO	3.2	20	0	Base Pattern Match +50/+40; Low Entropy (2.75) +0/-40; Test/Mock Path Marker -30/-20
+full	spring-framework/spring-webflux/src/test/java/org/springframework/web/reactive/function/BodyInsertersTests.java	459	Generic Password Assignment	INFO	3.2	20	0	Base Pattern Match +50/+40; Low Entropy (2.75) +0/-40; Test/Mock Path Marker -30/-20
+full	spring-framework/spring-webmvc/src/main/java/org/springframework/web/servlet/tags/form/PasswordInputTag.java	250	Generic Password Assignment	INFO	39.2	70	0	Base Pattern Match +50/+40; Low Entropy (2.86) +0/-40; Production Path Marker +20/+0
+hook	buildSrc/src/main/java/org/springframework/build/CheckstyleConventions.java	85	Generic API Key Assignment	ERROR	90.2	95	90	Base Pattern Match +65/+70; High Entropy (4.67) +10/+20; Production Path Marker +20/+0
+hook	spring-context/src/main/java/org/springframework/scheduling/support/package-info.java	14	Generic API Key Assignment	ERROR	90.2	95	90	Base Pattern Match +65/+70; High Entropy (4.53) +10/+20; Production Path Marker +20/+0
+hook	spring-core/src/test/java/org/springframework/util/ExceptionTypeFilterTests.java	167	Generic API Key Assignment	INFO	30.2	45	70	Base Pattern Match +65/+70; High Entropy (4.77) +10/+20; Test/Mock Path Marker -30/-20
+hook	spring-test/src/main/java/org/springframework/test/web/reactive/server/CookieAssertions.java	120	Generic API Key Assignment	WARNING	47.800000000000004	65	70	Base Pattern Match +65/+70; High Entropy (4.62) +10/+20; Production Path Marker +20/+0; Test/Mock Path Marker -30/-20
+hook	spring-web/src/main/java/org/springframework/web/method/annotation/HandlerMethodValidationException.java	275	Generic API Key Assignment	ERROR	90.2	95	90	Base Pattern Match +65/+70; High Entropy (5.02) +10/+20; Production Path Marker +20/+0
