@@ -131,6 +131,18 @@ class ReactorModulesTest {
     }
 
     @Test
+    void migration_hint_counts_bound_scans_when_a_direct_goal_is_requested() {
+        final var session = session(project(root, null), project(root.resolve("child"), null));
+        session.getRequest().setGoals(List.of("facepalm:scan"));
+        assertThat(exclusions(session, null, false)).isEmpty();
+        exclusions(session.clone(), null, false);
+        assertThat(warnings).hasSize(1);
+        assertThat(exclusions(session, true, false)).isEmpty();
+        assertThat(exclusions(session, false, false)).isEmpty();
+        assertThat(warnings).hasSize(1);
+    }
+
+    @Test
     void absent_session_is_harmless_and_single_scan_needs_no_hint() {
         assertThat(exclusions(null, true, false)).isEmpty();
         exclusions(session(project(root, null)), null, false);

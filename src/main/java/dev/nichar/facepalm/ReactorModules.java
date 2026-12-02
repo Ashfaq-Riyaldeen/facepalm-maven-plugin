@@ -54,7 +54,7 @@ final class ReactorModules {
             return Set.of();
         }
         final var scanning = session.getProjects().stream()
-            .filter(project -> scans(session, descriptor, project)).toList();
+            .filter(project -> scans(session, descriptor, project, enabled != null)).toList();
         if (enabled == null) {
             if (scanning.size() > 1 && session.getRepositorySession().getData().set(HINT_KEY, null, Boolean.TRUE)) {
                 log.warn(HINT);
@@ -71,7 +71,8 @@ final class ReactorModules {
 
     private static boolean scans(final MavenSession session,
                                  final PluginDescriptor descriptor,
-                                 final MavenProject project) {
+                                 final MavenProject project,
+                                 final boolean requireReachedPhase) {
         if (project.getBasedir() == null) {
             return false;
         }
@@ -84,7 +85,7 @@ final class ReactorModules {
         final var evaluator = new PluginParameterExpressionEvaluator(childSession);
         for (final var execution : plugin.getExecutions()) {
             final var phase = execution.getPhase() == null ? "verify" : execution.getPhase();
-            if (!execution.getGoals().contains("scan") || !reaches(session, phase)) {
+            if (!execution.getGoals().contains("scan") || !reaches(session, phase, requireReachedPhase)) {
                 continue;
             }
             final var configuration = Xpp3Dom.mergeXpp3Dom(
@@ -109,14 +110,18 @@ final class ReactorModules {
         return false;
     }
 
-    private static boolean reaches(final MavenSession session, final String phase) {
+    private static boolean reaches(final MavenSession session,
+                                   final String phase,
+                                   final boolean requireReachedPhase) {
         final var goals = session.getGoals();
-        if (goals == null) {
+        if (goals == null && requireReachedPhase) {
             return false;
         }
         for (final var lifecycle : LIFECYCLES) {
             final var index = lifecycle.indexOf(phase);
-            if (index >= 0 && goals.stream().anyMatch(goal -> lifecycle.indexOf(goal) >= index)) {
+            // The legacy hint counts bound scans, including builds invoked with a direct goal.
+            if (index >= 0 && (!requireReachedPhase
+                || goals.stream().anyMatch(goal -> lifecycle.indexOf(goal) >= index))) {
                 return true;
             }
         }
