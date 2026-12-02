@@ -6,6 +6,7 @@
 package dev.nichar.facepalm;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.maven.execution.MavenSession;
@@ -26,13 +27,15 @@ final class ReactorModules {
     private static final String HINT = "Child modules are scanned again by the parent. Set "
         + "skipReactorModules=true to scan each file once. In 2.0.0 this is the default.";
 
-    /** Standard Maven lifecycle phases; annotation classes are not available in the plugin runtime. */
-    private static final Set<String> PHASES = Set.of("validate", "initialize", "generate-sources", "process-sources",
-        "generate-resources", "process-resources", "compile", "process-classes", "generate-test-sources",
-        "process-test-sources", "generate-test-resources", "process-test-resources", "test-compile",
-        "process-test-classes", "test", "prepare-package", "package", "pre-integration-test", "integration-test",
-        "post-integration-test", "verify", "install", "deploy", "pre-clean", "clean", "post-clean", "pre-site",
-        "site", "post-site", "site-deploy");
+    /** Ordered standard lifecycles; requesting a phase runs only its own lifecycle through that phase. */
+    private static final List<List<String>> LIFECYCLES = List.of(
+        List.of("validate", "initialize", "generate-sources", "process-sources", "generate-resources",
+            "process-resources", "compile", "process-classes", "generate-test-sources", "process-test-sources",
+            "generate-test-resources", "process-test-resources", "test-compile", "process-test-classes", "test",
+            "prepare-package", "package", "pre-integration-test", "integration-test", "post-integration-test",
+            "verify", "install", "deploy"),
+        List.of("pre-clean", "clean", "post-clean"),
+        List.of("pre-site", "site", "post-site", "site-deploy"));
 
     private ReactorModules() {
     }
@@ -80,8 +83,8 @@ final class ReactorModules {
         childSession.setCurrentProject(project);
         final var evaluator = new PluginParameterExpressionEvaluator(childSession);
         for (final var execution : plugin.getExecutions()) {
-            final var phase = execution.getPhase();
-            if (!execution.getGoals().contains("scan") || phase != null && !PHASES.contains(phase)) {
+            final var phase = execution.getPhase() == null ? "verify" : execution.getPhase();
+            if (!execution.getGoals().contains("scan") || !reaches(session, phase)) {
                 continue;
             }
             final var configuration = Xpp3Dom.mergeXpp3Dom(
@@ -103,6 +106,21 @@ final class ReactorModules {
                 continue;
             }
         }
+        return false;
+    }
+
+    private static boolean reaches(final MavenSession session, final String phase) {
+        final var goals = session.getGoals();
+        if (goals == null) {
+            return false;
+        }
+        for (final var lifecycle : LIFECYCLES) {
+            final var index = lifecycle.indexOf(phase);
+            if (index >= 0 && goals.stream().anyMatch(goal -> lifecycle.indexOf(goal) >= index)) {
+                return true;
+            }
+        }
+        // Unknown tasks or phases cannot establish that another scan will cover the child's files.
         return false;
     }
 }

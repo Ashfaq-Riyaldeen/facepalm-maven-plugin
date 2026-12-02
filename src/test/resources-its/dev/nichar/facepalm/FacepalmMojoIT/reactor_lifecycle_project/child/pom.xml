@@ -1,0 +1,25 @@
+<?xml version="1.0" ?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>dev.nichar.it</groupId>
+        <artifactId>reactor-lifecycle</artifactId>
+        <version>1</version>
+    </parent>
+    <artifactId>child</artifactId>
+    <packaging>pom</packaging>
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>dev.nichar</groupId>
+                <artifactId>facepalm-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>scan</id>
+                        <phase>verify</phase>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

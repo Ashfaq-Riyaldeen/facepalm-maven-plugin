@@ -46,6 +46,21 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
 class FacepalmMojoIT {
 
     @MavenTest
+    @MavenProjectSources(sources = "dev/nichar/facepalm/FacepalmMojoIT/reactor_lifecycle_project")
+    @MavenGoal("validate")
+    @SystemProperty(value = "skipReactorModules", content = "true")
+    void reactor_child_with_unreached_scan_phase_stays_covered(final MavenExecutionResult result)
+            throws IOException {
+        assertThat(result).isSuccessful();
+        final var root = result.getMavenProjectResult().getTargetProjectDirectory();
+        final var findings = new ObjectMapper().readTree(root.resolve("target/facepalm-findings.json").toFile());
+        Assertions.assertThat(findings.size()).isEqualTo(1);
+        Assertions.assertThat(findings.get(0).get("fileAbsolutePath").asText().replace('\\', '/'))
+            .endsWith("child/credentials.properties");
+        Assertions.assertThat(root.resolve("child/target/facepalm-findings.json")).doesNotExist();
+    }
+
+    @MavenTest
     @MavenProjectSources(sources = "dev/nichar/facepalm/FacepalmMojoIT/reactor_project")
     @MavenGoal("verify")
     @SystemProperty(value = "skipReactorModules", content = "true")
@@ -74,7 +89,8 @@ class FacepalmMojoIT {
         Assertions.assertThat(new ObjectMapper().readTree(root.resolve("target/facepalm-findings.json").toFile())
             .size())
             .isEqualTo(3);
-        assertThat(result).out().warn().anyMatch(line -> line.startsWith("Child modules are scanned again"));
+        assertThat(result).out().warn().filteredOn(line -> line.startsWith("Child modules are scanned again"))
+            .hasSize(1);
     }
 
     @MavenTest

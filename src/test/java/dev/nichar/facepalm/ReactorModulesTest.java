@@ -23,6 +23,8 @@ import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.eclipse.aether.DefaultRepositorySystemSession;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class ReactorModulesTest {
     @TempDir
@@ -76,6 +78,40 @@ class ReactorModulesTest {
         session.getUserProperties().setProperty("facepalm.skip", "false");
         assertThat(exclusions(session, true, false)).hasSize(1);
         child.getBuildPlugins().get(0).getExecutions().get(0).setPhase("none");
+        assertThat(exclusions(session, true, false)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "validate,validate,true", "verify,validate,false", "verify,test,false", "verify,verify,true",
+        "verify,install,true", "pre-clean,clean,true", "post-clean,clean,false", "verify,clean,false",
+        "pre-site,site,true", "post-site,site,false", "site,verify,false", "none,verify,false",
+        "custom,verify,false", "verify,custom,false", "verify,facepalm:scan,false" })
+    void only_scans_reached_by_the_requested_lifecycle_are_delegated(final String phase,
+                                                                     final String goal,
+                                                                     final boolean delegated) {
+        final var child = project(root.resolve("child"), null);
+        child.getBuildPlugins().get(0).getExecutions().get(0).setPhase(phase);
+        final var session = session(child);
+        session.getRequest().setGoals(List.of(goal));
+        assertThat(exclusions(session, true, false)).hasSize(delegated ? 1 : 0);
+    }
+
+    @Test
+    void implicit_scan_phase_is_verify_and_each_requested_lifecycle_counts() {
+        final var session = session(project(root.resolve("child"), null));
+        session.getRequest().setGoals(List.of("clean", "test"));
+        assertThat(exclusions(session, true, false)).isEmpty();
+        session.getRequest().setGoals(List.of("clean", "verify"));
+        assertThat(exclusions(session, true, false)).containsExactly(root.resolve("child"));
+    }
+
+    @Test
+    void missing_requested_goals_preserve_parent_coverage() {
+        final var session = session(project(root.resolve("child"), null));
+        session.getRequest().setGoals(List.of());
+        assertThat(exclusions(session, true, false)).isEmpty();
+        session.getRequest().setGoals(null);
         assertThat(exclusions(session, true, false)).isEmpty();
     }
 
@@ -148,6 +184,7 @@ class ReactorModulesTest {
 
     private static MavenSession session(final MavenProject... projects) {
         final var request = new DefaultMavenExecutionRequest();
+        request.setGoals(List.of("verify"));
         final var session = new MavenSession(null, new DefaultRepositorySystemSession(), request,
             new DefaultMavenExecutionResult());
         session.setProjects(List.of(projects));
