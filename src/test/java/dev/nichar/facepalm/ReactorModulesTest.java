@@ -6,6 +6,7 @@
 package dev.nichar.facepalm;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -16,6 +17,8 @@ import org.apache.maven.execution.MavenSession;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.PluginExecution;
+import org.apache.maven.plugin.MojoExecution;
+import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
 import org.apache.maven.plugin.logging.SystemStreamLog;
 import org.apache.maven.project.MavenProject;
@@ -25,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ReactorModulesTest {
     @TempDir
@@ -86,7 +90,7 @@ class ReactorModulesTest {
         "validate,validate,true", "verify,validate,false", "verify,test,false", "verify,verify,true",
         "verify,install,true", "pre-clean,clean,true", "post-clean,clean,false", "verify,clean,false",
         "pre-site,site,true", "post-site,site,false", "site,verify,false", "none,verify,false",
-        "custom,verify,false", "verify,custom,false", "verify,facepalm:scan,false" })
+        "custom,verify,false", "verify,custom,false" })
     void only_scans_reached_by_the_requested_lifecycle_are_delegated(final String phase,
                                                                      final String goal,
                                                                      final boolean delegated) {
@@ -134,12 +138,96 @@ class ReactorModulesTest {
     void migration_hint_counts_bound_scans_when_a_direct_goal_is_requested() {
         final var session = session(project(root, null), project(root.resolve("child"), null));
         session.getRequest().setGoals(List.of("facepalm:scan"));
-        assertThat(exclusions(session, null, false)).isEmpty();
-        exclusions(session.clone(), null, false);
+        final var invocation = invocation("default-cli", MojoExecution.Source.CLI);
+        assertThat(exclusions(session, invocation, null, false)).isEmpty();
+        exclusions(session.clone(), invocation, null, false);
         assertThat(warnings).hasSize(1);
-        assertThat(exclusions(session, true, false)).isEmpty();
-        assertThat(exclusions(session, false, false)).isEmpty();
+        assertThat(exclusions(session, invocation, true, false)).containsExactly(root.resolve("child"));
+        assertThat(exclusions(session, invocation, false, false)).isEmpty();
         assertThat(warnings).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "facepalm:scan", "dev.nichar:facepalm-maven-plugin:scan",
+        "dev.nichar:facepalm-maven-plugin:0.0.0-SNAPSHOT:scan", "facepalm:scan@selected" })
+    void direct_scans_use_maven_invocation_metadata_instead_of_requested_phase_names(final String goal) {
+        final var child = project(root.resolve("child"), null);
+        final var session = session(child);
+        session.getRequest().setGoals(List.of(goal));
+        final var invocation = invocation(goal.endsWith("@selected") ? "selected" : "default-cli",
+            MojoExecution.Source.CLI);
+        assertThat(exclusions(session, invocation, true, false)).containsExactly(root.resolve("child"));
+        assertThat(exclusions(session, invocation, true, true)).isEmpty();
+    }
+
+    @Test
+    void direct_scans_do_not_need_a_plugin_declaration_or_lifecycle_binding() {
+        final var unbound = project(root.resolve("unbound"), null);
+        unbound.getBuildPlugins().get(0).getExecutions().clear();
+        final var undeclared = project(root.resolve("undeclared"), null);
+        undeclared.getBuild().getPlugins().clear();
+        final var skipped = project(root.resolve("skipped"), "true");
+        final var outside = project(root.resolveSibling("outside"), null);
+        final var session = session(project(root, null), unbound, undeclared, skipped, outside);
+        final var invocation = invocation("default-cli", MojoExecution.Source.CLI);
+        assertThat(exclusions(session, invocation, true, false)).containsExactlyInAnyOrder(root.resolve("unbound"),
+            root.resolve("undeclared"));
+        session.setProjects(List.of(session.getCurrentProject()));
+        assertThat(exclusions(session, invocation, true, false)).isEmpty();
+    }
+
+    @Test
+    void direct_scan_skip_comes_from_the_selected_execution_not_a_lifecycle_binding() {
+        final var child = project(root.resolve("child"), "true");
+        final var plugin = child.getBuildPlugins().get(0);
+        plugin.getExecutions().get(0).setConfiguration(configuration("false"));
+        final var cli = new PluginExecution();
+        cli.setId("default-cli");
+        cli.setConfiguration(configuration("${scan.disabled}"));
+        plugin.addExecution(cli);
+        final var session = session(project(root, null), child);
+        final var invocation = invocation("default-cli", MojoExecution.Source.CLI);
+        child.getProperties().setProperty("scan.disabled", "true");
+        assertThat(exclusions(session, invocation, true, false)).isEmpty();
+        child.getProperties().setProperty("scan.disabled", "false");
+        assertThat(exclusions(session, invocation, true, false)).containsExactly(root.resolve("child"));
+        assertThat(session.getCurrentProject().getBasedir().toPath()).isEqualTo(root);
+        cli.setConfiguration(configuration("${missing}"));
+        assertThat(exclusions(session, invocation, true, false)).isEmpty();
+        cli.setConfiguration(configuration("${project.nonexistent.value}"));
+        assertThat(exclusions(session, invocation, true, false)).isEmpty();
+        assertThat(((Xpp3Dom) plugin.getConfiguration()).getChild("skip").getValue()).isEqualTo("true");
+    }
+
+    @Test
+    void named_direct_execution_can_be_configuration_only_and_disabled_for_the_lifecycle() {
+        final var child = project(root.resolve("child"), "true");
+        final var named = new PluginExecution();
+        named.setId("selected");
+        named.setPhase("none");
+        named.setConfiguration(configuration("false"));
+        child.getBuildPlugins().get(0).addExecution(named);
+        final var session = session(child);
+        assertThat(exclusions(session, invocation("default-cli", MojoExecution.Source.CLI), true, false)).isEmpty();
+        assertThat(exclusions(session, invocation("selected", MojoExecution.Source.CLI), true, false))
+            .containsExactly(root.resolve("child"));
+        named.setConfiguration(configuration("true"));
+        assertThat(exclusions(session, invocation("selected", MojoExecution.Source.CLI), true, false)).isEmpty();
+    }
+
+    @Test
+    void direct_scan_respects_user_properties_and_retains_coverage_without_invocation_metadata() {
+        final var session = session(project(root.resolve("child"), null));
+        session.getRequest().setGoals(List.of("facepalm:scan"));
+        final var invocation = invocation("default-cli", MojoExecution.Source.CLI);
+        session.getUserProperties().setProperty("facepalm.skip", "true");
+        assertThat(exclusions(session, invocation, true, false)).isEmpty();
+        session.getUserProperties().setProperty("facepalm.skip", "false");
+        assertThat(exclusions(session, invocation, true, false)).hasSize(1);
+        assertThat(exclusions(session, null, true, false)).isEmpty();
+        assertThat(exclusions(session, invocation("default-cli", null), true, false)).isEmpty();
+        assertThat(exclusions(session, invocation(null, MojoExecution.Source.CLI), true, false)).isEmpty();
     }
 
     @Test
@@ -184,13 +272,29 @@ class ReactorModulesTest {
     private java.util.Set<Path> exclusions(final MavenSession session,
                                            final Boolean enabled,
                                            final boolean explicitRoot) {
-        return ReactorModules.exclusions(session, descriptor, root, enabled, explicitRoot, log);
+        return exclusions(session, invocation("scan", MojoExecution.Source.LIFECYCLE), enabled, explicitRoot);
+    }
+
+    private java.util.Set<Path> exclusions(final MavenSession session,
+                                           final MojoExecution invocation,
+                                           final Boolean enabled,
+                                           final boolean explicitRoot) {
+        return ReactorModules.exclusions(session, descriptor, invocation, root, enabled, explicitRoot, log);
+    }
+
+    private MojoExecution invocation(final String id, final MojoExecution.Source source) {
+        return new MojoExecution(descriptor.getMojo("scan"), id, source);
     }
 
     private static PluginDescriptor descriptor() {
         final var descriptor = new PluginDescriptor();
         descriptor.setGroupId("dev.nichar");
         descriptor.setArtifactId("facepalm-maven-plugin");
+        final var mojo = new MojoDescriptor();
+        mojo.setGoal("scan");
+        mojo.setPhase("verify");
+        mojo.setPluginDescriptor(descriptor);
+        assertDoesNotThrow(() -> descriptor.addMojo(mojo));
         return descriptor;
     }
 

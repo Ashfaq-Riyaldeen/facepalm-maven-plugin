@@ -10,6 +10,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.maven.execution.MavenSession;
+import org.apache.maven.model.Plugin;
+import org.apache.maven.model.PluginExecution;
+import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.PluginParameterExpressionEvaluator;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
 import org.apache.maven.plugin.logging.Log;
@@ -42,6 +45,7 @@ final class ReactorModules {
 
     static Set<Path> exclusions(final MavenSession session,
                                 final PluginDescriptor descriptor,
+                                final MojoExecution invocation,
                                 final Path root,
                                 final Boolean enabled,
                                 final boolean explicitRoot,
@@ -54,7 +58,7 @@ final class ReactorModules {
             return Set.of();
         }
         final var scanning = session.getProjects().stream()
-            .filter(project -> scans(session, descriptor, project, enabled != null)).toList();
+            .filter(project -> scans(session, descriptor, invocation, project, enabled != null)).toList();
         if (enabled == null) {
             if (scanning.size() > 1 && session.getRepositorySession().getData().set(HINT_KEY, null, Boolean.TRUE)) {
                 log.warn(HINT);
@@ -71,43 +75,68 @@ final class ReactorModules {
 
     private static boolean scans(final MavenSession session,
                                  final PluginDescriptor descriptor,
+                                 final MojoExecution invocation,
                                  final MavenProject project,
                                  final boolean requireReachedPhase) {
         if (project.getBasedir() == null) {
             return false;
         }
         final var plugin = project.getPlugin(descriptor.getGroupId() + ":" + descriptor.getArtifactId());
+        final var childSession = session.clone();
+        childSession.setCurrentProject(project);
+        if (requireReachedPhase && invocation != null && invocation.getSource() == MojoExecution.Source.CLI) {
+            final var executionId = invocation.getExecutionId();
+            if (executionId == null) {
+                return false;
+            }
+            final var execution = plugin == null ? null
+                : plugin.getExecutions().stream()
+                    .filter(candidate -> executionId.equals(candidate.getId())).findFirst().orElse(null);
+            final var candidate = new MojoExecution(descriptor.getMojo("scan"), executionId,
+                MojoExecution.Source.CLI);
+            return enabled(childSession, candidate, configuration(plugin, execution));
+        }
         if (plugin == null) {
             return false;
         }
-        final var childSession = session.clone();
-        childSession.setCurrentProject(project);
-        final var evaluator = new PluginParameterExpressionEvaluator(childSession);
         for (final var execution : plugin.getExecutions()) {
             final var phase = execution.getPhase() == null ? "verify" : execution.getPhase();
             if (!execution.getGoals().contains("scan") || !reaches(session, phase, requireReachedPhase)) {
                 continue;
             }
-            final var configuration = Xpp3Dom.mergeXpp3Dom(
-                execution.getConfiguration() == null ? new Xpp3Dom("configuration")
-                    : new Xpp3Dom((Xpp3Dom) execution.getConfiguration()),
-                (Xpp3Dom) plugin.getConfiguration());
-            final var skip = configuration.getChild("skip");
-            try {
-                final var resolved = evaluator.evaluate(skip == null || skip.getValue() == null
-                    ? "${facepalm.skip}"
-                    : skip.getValue());
-                // Unresolved expressions must not cause a silent coverage loss.
-                if (resolved == null && (skip == null || skip.getValue() == null)
-                    || resolved != null && "false".equalsIgnoreCase(resolved.toString().trim())) {
-                    return true;
-                }
-            } catch (ExpressionEvaluationException e) {
-                // Keep the parent scanning if the child's configuration cannot be evaluated.
-                continue;
+            final var candidate = new MojoExecution(descriptor.getMojo("scan"), execution.getId(),
+                MojoExecution.Source.LIFECYCLE);
+            if (enabled(childSession, candidate, configuration(plugin, execution))) {
+                return true;
             }
         }
         return false;
+    }
+
+    private static Xpp3Dom configuration(final Plugin plugin, final PluginExecution execution) {
+        return Xpp3Dom.mergeXpp3Dom(
+            execution == null || execution.getConfiguration() == null ? new Xpp3Dom("configuration")
+                : new Xpp3Dom((Xpp3Dom) execution.getConfiguration()),
+            plugin == null ? null : (Xpp3Dom) plugin.getConfiguration());
+    }
+
+    private static boolean enabled(final MavenSession session,
+                                   final MojoExecution execution,
+                                   final Xpp3Dom configuration) {
+        execution.setConfiguration(configuration);
+        final var evaluator = new PluginParameterExpressionEvaluator(session, execution);
+        final var skip = configuration.getChild("skip");
+        try {
+            final var resolved = evaluator.evaluate(skip == null || skip.getValue() == null
+                ? "${facepalm.skip}"
+                : skip.getValue());
+            // Unresolved expressions must not cause a silent coverage loss.
+            return resolved == null && (skip == null || skip.getValue() == null)
+                || resolved != null && "false".equalsIgnoreCase(resolved.toString().trim());
+        } catch (ExpressionEvaluationException e) {
+            // Keep the parent scanning if the child's configuration cannot be evaluated.
+            return false;
+        }
     }
 
     private static boolean reaches(final MavenSession session,
