@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.IntStream;
 import org.apache.maven.execution.DefaultMavenExecutionRequest;
 import org.apache.maven.execution.MavenSession;
@@ -26,6 +27,7 @@ import org.apache.maven.model.Build;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.PluginExecution;
+import org.apache.maven.model.PluginManagement;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.descriptor.MojoDescriptor;
 import org.apache.maven.plugin.descriptor.PluginDescriptor;
@@ -44,7 +46,7 @@ class ReactorModulesTest {
     Path root;
 
     private final PluginDescriptor descriptor = descriptor();
-    private final List<String> warnings = new ArrayList<>();
+    private final List<String> warnings = new CopyOnWriteArrayList<>();
     private final List<String> debug = new ArrayList<>();
     private final SystemStreamLog log = new SystemStreamLog() {
         @Override
@@ -119,12 +121,22 @@ class ReactorModulesTest {
     }
 
     @Test
-    void implicit_scan_phase_is_verify_and_each_requested_lifecycle_counts() {
-        final var session = session(project(root.resolve("child"), null));
+    void descriptor_phase_and_explicit_execution_phase_are_respected() {
+        final var child = project(root.resolve("child"), null);
+        final var execution = child.getBuildPlugins().get(0).getExecutions().get(0);
+        final var session = session(child);
+        descriptor.getMojo("scan").setPhase("test");
+        session.getRequest().setGoals(List.of("clean", "compile"));
+        assertThat(exclusions(session, true, false)).isEmpty();
         session.getRequest().setGoals(List.of("clean", "test"));
+        assertThat(exclusions(session, true, false)).containsExactly(root.resolve("child"));
+        execution.setPhase("verify");
         assertThat(exclusions(session, true, false)).isEmpty();
         session.getRequest().setGoals(List.of("clean", "verify"));
         assertThat(exclusions(session, true, false)).containsExactly(root.resolve("child"));
+        execution.setPhase(null);
+        descriptor.getMojo("scan").setPhase(null);
+        assertThat(exclusions(session, true, false)).isEmpty();
     }
 
     @Test
@@ -285,6 +297,60 @@ class ReactorModulesTest {
     }
 
     @Test
+    void managed_cli_configuration_resolves_skip_in_the_child_project() {
+        final var child = managedProject(root.resolve("child"), "${secrets.skip}");
+        final var session = session(project(root, null), child);
+        session.getRequest().setGoals(List.of("facepalm:scan"));
+        final var invocation = invocation("default-cli", MojoExecution.Source.CLI);
+        child.getProperties().setProperty("secrets.skip", "true");
+        assertThat(exclusions(session, invocation, true, false)).isEmpty();
+        assertThat(exclusions(session, invocation, null, false)).isEmpty();
+        assertThat(warnings).isEmpty();
+        child.getProperties().setProperty("secrets.skip", "false");
+        assertThat(exclusions(session, invocation, true, false)).containsExactly(root.resolve("child"));
+        child.getProperties().remove("secrets.skip");
+        assertThat(exclusions(session, invocation, true, false)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "default-cli", "selected" })
+    void managed_cli_execution_overrides_plugin_configuration(final String id) {
+        final var child = managedProject(root.resolve("child"), "false");
+        final var execution = new PluginExecution();
+        execution.setId(id);
+        execution.setPhase("none");
+        execution.setConfiguration(configuration("true"));
+        child.getPluginManagement().getPlugins().get(0).addExecution(execution);
+        final var session = session(child);
+        final var invocation = invocation(id, MojoExecution.Source.CLI);
+        assertThat(exclusions(session, invocation, true, false)).isEmpty();
+        execution.setConfiguration(configuration("false"));
+        assertThat(exclusions(session, invocation, true, false)).containsExactly(root.resolve("child"));
+    }
+
+    @Test
+    void active_build_plugin_takes_precedence_over_managed_cli_configuration() {
+        final var child = project(root.resolve("child"), "false");
+        final var managed = managedProject(root.resolve("managed"), "true").getPluginManagement();
+        child.getBuild().setPluginManagement(managed);
+        final var session = session(child);
+        final var invocation = invocation("default-cli", MojoExecution.Source.CLI);
+        assertThat(exclusions(session, invocation, true, false)).containsExactly(root.resolve("child"));
+        child.getBuildPlugins().get(0).setConfiguration(configuration("true"));
+        managed.getPlugins().get(0).setConfiguration(configuration("false"));
+        assertThat(exclusions(session, invocation, true, false)).isEmpty();
+    }
+
+    @Test
+    void managed_executions_do_not_create_lifecycle_bindings() {
+        final var session = session(project(root, null), managedProject(root.resolve("child"), "false"));
+        assertThat(exclusions(session, true, false)).isEmpty();
+        assertThat(exclusions(session, null, false)).isEmpty();
+        assertThat(warnings).isEmpty();
+    }
+
+    @Test
     void named_direct_execution_can_be_configuration_only_and_disabled_for_the_lifecycle() {
         final var child = project(root.resolve("child"), "true");
         final var named = new PluginExecution();
@@ -419,6 +485,15 @@ class ReactorModulesTest {
         execution.addGoal("scan");
         plugin.addExecution(execution);
         project.getBuild().addPlugin(plugin);
+        return project;
+    }
+
+    private static MavenProject managedProject(final Path directory, final String skip) {
+        final var project = project(directory, skip);
+        final var plugin = project.getBuild().getPlugins().remove(0);
+        final var managed = new PluginManagement();
+        managed.addPlugin(plugin);
+        project.getBuild().setPluginManagement(managed);
         return project;
     }
 

@@ -90,7 +90,8 @@ final class ReactorModules {
         if (directory.equals(root) || !directory.startsWith(root)) {
             return false;
         }
-        final var plugin = project.getPlugin(descriptor.getGroupId() + ":" + descriptor.getArtifactId());
+        final var key = descriptor.getGroupId() + ":" + descriptor.getArtifactId();
+        final var plugin = project.getPlugin(key);
         final var childSession = session.clone();
         childSession.setCurrentProject(project);
         if (invocation != null && invocation.getSource() == MojoExecution.Source.CLI) {
@@ -98,18 +99,23 @@ final class ReactorModules {
             if (executionId == null) {
                 return false;
             }
-            final var execution = plugin == null ? null
-                : plugin.getExecutions().stream()
+            // Maven also configures direct goals from plugin management.
+            final var cliPlugin = plugin == null && project.getPluginManagement() != null
+                ? project.getPluginManagement().getPluginsAsMap().get(key)
+                : plugin;
+            final var execution = cliPlugin == null ? null
+                : cliPlugin.getExecutions().stream()
                     .filter(candidate -> executionId.equals(candidate.getId())).findFirst().orElse(null);
             final var candidate = new MojoExecution(descriptor.getMojo("scan"), executionId,
                 MojoExecution.Source.CLI);
-            return enabled(childSession, candidate, configuration(plugin, execution));
+            return enabled(childSession, candidate, configuration(cliPlugin, execution));
         }
         if (plugin == null) {
             return false;
         }
         for (final var execution : plugin.getExecutions()) {
-            final var phase = execution.getPhase() == null ? "verify" : execution.getPhase();
+            final var phase = execution.getPhase() == null ? descriptor.getMojo("scan").getPhase()
+                : execution.getPhase();
             if (!execution.getGoals().contains("scan") || !reaches(session, phase)) {
                 continue;
             }
@@ -157,7 +163,7 @@ final class ReactorModules {
 
     private static boolean reaches(final MavenSession session, final String phase) {
         final var goals = session.getGoals();
-        if (goals == null) {
+        if (goals == null || phase == null) {
             return false;
         }
         for (final var lifecycle : LIFECYCLES) {
