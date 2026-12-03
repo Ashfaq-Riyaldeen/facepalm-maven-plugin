@@ -7,13 +7,22 @@ package dev.nichar.facepalm;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.IntStream;
 import org.apache.maven.execution.DefaultMavenExecutionRequest;
-import org.apache.maven.execution.DefaultMavenExecutionResult;
 import org.apache.maven.execution.MavenSession;
+import org.apache.maven.model.Build;
 import org.apache.maven.model.Model;
 import org.apache.maven.model.Plugin;
 import org.apache.maven.model.PluginExecution;
@@ -36,7 +45,13 @@ class ReactorModulesTest {
 
     private final PluginDescriptor descriptor = descriptor();
     private final List<String> warnings = new ArrayList<>();
+    private final List<String> debug = new ArrayList<>();
     private final SystemStreamLog log = new SystemStreamLog() {
+        @Override
+        public void debug(final CharSequence message) {
+            debug.add(message.toString());
+        }
+
         @Override
         public void warn(final CharSequence message) {
             warnings.add(message.toString());
@@ -99,6 +114,8 @@ class ReactorModulesTest {
         final var session = session(child);
         session.getRequest().setGoals(List.of(goal));
         assertThat(exclusions(session, true, false)).hasSize(delegated ? 1 : 0);
+        assertThat(exclusions(session, null, false)).isEmpty();
+        assertThat(warnings).hasSize(delegated ? 1 : 0);
     }
 
     @Test
@@ -125,7 +142,9 @@ class ReactorModulesTest {
         assertThat(exclusions(session, false, false)).isEmpty();
         assertThat(warnings).isEmpty();
         assertThat(exclusions(session, true, true)).isEmpty();
+        assertThat(debug).hasSize(1);
         assertThat(exclusions(session, null, true)).isEmpty();
+        assertThat(debug).hasSize(1);
         assertThat(warnings).isEmpty();
         assertThat(exclusions(session, null, false)).isEmpty();
         exclusions(session.clone(), null, false);
@@ -135,8 +154,9 @@ class ReactorModulesTest {
     }
 
     @Test
-    void migration_hint_counts_bound_scans_when_a_direct_goal_is_requested() {
+    void migration_hint_follows_direct_scans_without_lifecycle_bindings() {
         final var session = session(project(root, null), project(root.resolve("child"), null));
+        session.getProjects().forEach(project -> project.getBuildPlugins().get(0).getExecutions().clear());
         session.getRequest().setGoals(List.of("facepalm:scan"));
         final var invocation = invocation("default-cli", MojoExecution.Source.CLI);
         assertThat(exclusions(session, invocation, null, false)).isEmpty();
@@ -145,6 +165,70 @@ class ReactorModulesTest {
         assertThat(exclusions(session, invocation, true, false)).containsExactly(root.resolve("child"));
         assertThat(exclusions(session, invocation, false, false)).isEmpty();
         assertThat(warnings).hasSize(1);
+    }
+
+    @Test
+    void sibling_scans_do_not_trigger_the_parent_migration_hint() {
+        final var first = project(root.resolve("first"), null);
+        final var second = project(root.resolve("second"), null);
+        final var session = session(first, second);
+        for (final var project : session.getProjects()) {
+            session.setCurrentProject(project);
+            assertThat(ReactorModules.exclusions(session, descriptor,
+                invocation("scan", MojoExecution.Source.LIFECYCLE), project.getBasedir().toPath(), null, false,
+                log)).isEmpty();
+        }
+        assertThat(warnings).isEmpty();
+        verify(session, never()).clone();
+    }
+
+    @Test
+    void migration_hint_stops_after_one_delegated_child_and_is_not_recomputed() {
+        final var session = session(project(root, null), project(root.resolve("first"), null),
+            project(root.resolve("second"), null));
+        assertThat(exclusions(session, null, false)).isEmpty();
+        verify(session, times(1)).clone();
+        assertThat(exclusions(session, null, false)).isEmpty();
+        verify(session, times(1)).clone();
+        assertThat(warnings).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "LIFECYCLE,false", "LIFECYCLE,true", "CLI,false", "CLI,true" })
+    void child_with_an_explicit_root_stays_covered_by_parent(final MojoExecution.Source source,
+                                                             final boolean executionRoot) {
+        final var child = project(root.resolve("child"), null);
+        final var plugin = child.getBuildPlugins().get(0);
+        final var execution = plugin.getExecutions().get(0);
+        execution.setId("default-cli");
+        final var configuration = (Xpp3Dom) (executionRoot ? configuration(null) : plugin.getConfiguration());
+        final var childRoot = new Xpp3Dom("root");
+        childRoot.setValue("${project.basedir}/src");
+        configuration.addChild(childRoot);
+        if (executionRoot) {
+            execution.setConfiguration(configuration);
+        }
+        final var session = session(project(root, null), child);
+        session.getRequest().setGoals(List.of(source == MojoExecution.Source.CLI ? "facepalm:scan" : "verify"));
+        final var invocation = invocation("default-cli", source);
+        assertThat(exclusions(session, invocation, true, false)).isEmpty();
+        assertThat(exclusions(session, invocation, null, false)).isEmpty();
+        assertThat(warnings).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "LIFECYCLE", "CLI" })
+    void child_root_property_stays_covered_by_parent(final MojoExecution.Source source) {
+        final var child = project(root.resolve("child"), null);
+        child.getProperties().setProperty("root", "${project.basedir}/src");
+        final var session = session(project(root, null), child);
+        session.getRequest().setGoals(List.of(source == MojoExecution.Source.CLI ? "facepalm:scan" : "verify"));
+        final var invocation = invocation("default-cli", source);
+        assertThat(exclusions(session, invocation, true, false)).isEmpty();
+        assertThat(exclusions(session, invocation, null, false)).isEmpty();
+        assertThat(warnings).isEmpty();
     }
 
     @ParameterizedTest
@@ -264,21 +348,21 @@ class ReactorModulesTest {
     @Test
     void parallel_scans_emit_one_hint() {
         final var session = session(project(root, null), project(root.resolve("child"), null));
-        java.util.stream.IntStream.range(0, 20).parallel()
+        IntStream.range(0, 20).parallel()
             .forEach(index -> exclusions(session.clone(), null, false));
         assertThat(warnings).hasSize(1);
     }
 
-    private java.util.Set<Path> exclusions(final MavenSession session,
-                                           final Boolean enabled,
-                                           final boolean explicitRoot) {
+    private Set<Path> exclusions(final MavenSession session,
+                                 final Boolean enabled,
+                                 final boolean explicitRoot) {
         return exclusions(session, invocation("scan", MojoExecution.Source.LIFECYCLE), enabled, explicitRoot);
     }
 
-    private java.util.Set<Path> exclusions(final MavenSession session,
-                                           final MojoExecution invocation,
-                                           final Boolean enabled,
-                                           final boolean explicitRoot) {
+    private Set<Path> exclusions(final MavenSession session,
+                                 final MojoExecution invocation,
+                                 final Boolean enabled,
+                                 final boolean explicitRoot) {
         return ReactorModules.exclusions(session, descriptor, invocation, root, enabled, explicitRoot, log);
     }
 
@@ -301,16 +385,30 @@ class ReactorModulesTest {
     private static MavenSession session(final MavenProject... projects) {
         final var request = new DefaultMavenExecutionRequest();
         request.setGoals(List.of("verify"));
-        final var session = new MavenSession(null, new DefaultRepositorySystemSession(), request,
-            new DefaultMavenExecutionResult());
-        session.setProjects(List.of(projects));
-        session.setCurrentProject(projects[0]);
+        return session(request, new DefaultRepositorySystemSession(callback -> false), List.of(projects),
+            projects[0]);
+    }
+
+    private static MavenSession session(final DefaultMavenExecutionRequest request,
+                                        final DefaultRepositorySystemSession repository,
+                                        final List<MavenProject> projects,
+                                        final MavenProject currentProject) {
+        final var session = mock(MavenSession.class, CALLS_REAL_METHODS);
+        doReturn(request).when(session).getRequest();
+        doReturn(repository).when(session).getRepositorySession();
+        doReturn(request.getUserProperties()).when(session).getUserProperties();
+        doReturn(request.getSystemProperties()).when(session).getSystemProperties();
+        doAnswer(invocation -> request.getGoals()).when(session).getGoals();
+        doAnswer(invocation -> session(request, repository, session.getProjects(), session.getCurrentProject()))
+            .when(session).clone();
+        session.setProjects(projects);
+        session.setCurrentProject(currentProject);
         return session;
     }
 
     private static MavenProject project(final Path directory, final String skip) {
         final var model = new Model();
-        model.setBuild(new org.apache.maven.model.Build());
+        model.setBuild(new Build());
         final var project = new MavenProject(model);
         project.setFile(directory.resolve("pom.xml").toFile());
         final var plugin = new Plugin();

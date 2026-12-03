@@ -26,13 +26,6 @@
                             <skip>false</skip>
                         </configuration>
                     </execution>
-                    <execution>
-                        <id>custom</id>
-                        <phase>none</phase>
-                        <configuration>
-                            <skip>false</skip>
-                        </configuration>
-                    </execution>
                 </executions>
             </plugin>
         </plugins>

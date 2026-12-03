@@ -51,23 +51,28 @@ final class ReactorModules {
                                 final boolean explicitRoot,
                                 final Log log) {
         if (explicitRoot) {
-            log.debug("Ignoring skipReactorModules because root is explicitly configured.");
+            if (enabled != null) {
+                log.debug("Ignoring skipReactorModules because root is explicitly configured.");
+            }
             return Set.of();
         }
         if (session == null || session.getProjects() == null || Boolean.FALSE.equals(enabled)) {
             return Set.of();
         }
+        if (enabled == null && Boolean.TRUE.equals(session.getRepositorySession().getData().get(HINT_KEY))) {
+            return Set.of();
+        }
         final var scanning = session.getProjects().stream()
-            .filter(project -> scans(session, descriptor, invocation, project, enabled != null)).toList();
+            .filter(project -> scans(session, descriptor, invocation, project, root));
         if (enabled == null) {
-            if (scanning.size() > 1 && session.getRepositorySession().getData().set(HINT_KEY, null, Boolean.TRUE)) {
+            if (scanning.findAny().isPresent()
+                && session.getRepositorySession().getData().set(HINT_KEY, null, Boolean.TRUE)) {
                 log.warn(HINT);
             }
             return Set.of();
         }
-        final var excluded = scanning.stream().map(project -> project.getBasedir().toPath().toAbsolutePath()
+        final var excluded = scanning.map(project -> project.getBasedir().toPath().toAbsolutePath()
             .normalize())
-            .filter(path -> !path.equals(root) && path.startsWith(root))
             .collect(Collectors.toUnmodifiableSet());
         log.debug("Excluded reactor module directories: " + excluded.stream().sorted().toList());
         return excluded;
@@ -77,14 +82,18 @@ final class ReactorModules {
                                  final PluginDescriptor descriptor,
                                  final MojoExecution invocation,
                                  final MavenProject project,
-                                 final boolean requireReachedPhase) {
+                                 final Path root) {
         if (project.getBasedir() == null) {
+            return false;
+        }
+        final var directory = project.getBasedir().toPath().toAbsolutePath().normalize();
+        if (directory.equals(root) || !directory.startsWith(root)) {
             return false;
         }
         final var plugin = project.getPlugin(descriptor.getGroupId() + ":" + descriptor.getArtifactId());
         final var childSession = session.clone();
         childSession.setCurrentProject(project);
-        if (requireReachedPhase && invocation != null && invocation.getSource() == MojoExecution.Source.CLI) {
+        if (invocation != null && invocation.getSource() == MojoExecution.Source.CLI) {
             final var executionId = invocation.getExecutionId();
             if (executionId == null) {
                 return false;
@@ -101,7 +110,7 @@ final class ReactorModules {
         }
         for (final var execution : plugin.getExecutions()) {
             final var phase = execution.getPhase() == null ? "verify" : execution.getPhase();
-            if (!execution.getGoals().contains("scan") || !reaches(session, phase, requireReachedPhase)) {
+            if (!execution.getGoals().contains("scan") || !reaches(session, phase)) {
                 continue;
             }
             final var candidate = new MojoExecution(descriptor.getMojo("scan"), execution.getId(),
@@ -123,10 +132,17 @@ final class ReactorModules {
     private static boolean enabled(final MavenSession session,
                                    final MojoExecution execution,
                                    final Xpp3Dom configuration) {
+        if (configuration.getChild("root") != null) {
+            // The child scans only its own root, so the parent keeps its directory.
+            return false;
+        }
         execution.setConfiguration(configuration);
         final var evaluator = new PluginParameterExpressionEvaluator(session, execution);
         final var skip = configuration.getChild("skip");
         try {
+            if (evaluator.evaluate("${root}") != null) {
+                return false;
+            }
             final var resolved = evaluator.evaluate(skip == null || skip.getValue() == null
                 ? "${facepalm.skip}"
                 : skip.getValue());
@@ -139,18 +155,14 @@ final class ReactorModules {
         }
     }
 
-    private static boolean reaches(final MavenSession session,
-                                   final String phase,
-                                   final boolean requireReachedPhase) {
+    private static boolean reaches(final MavenSession session, final String phase) {
         final var goals = session.getGoals();
-        if (goals == null && requireReachedPhase) {
+        if (goals == null) {
             return false;
         }
         for (final var lifecycle : LIFECYCLES) {
             final var index = lifecycle.indexOf(phase);
-            // The legacy hint counts bound scans, including builds invoked with a direct goal.
-            if (index >= 0 && (!requireReachedPhase
-                || goals.stream().anyMatch(goal -> lifecycle.indexOf(goal) >= index))) {
+            if (index >= 0 && goals.stream().anyMatch(goal -> lifecycle.indexOf(goal) >= index)) {
                 return true;
             }
         }

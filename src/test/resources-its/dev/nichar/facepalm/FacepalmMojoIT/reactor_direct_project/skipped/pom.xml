@@ -33,12 +33,6 @@
                             <skip>true</skip>
                         </configuration>
                     </execution>
-                    <execution>
-                        <id>custom</id>
-                        <configuration>
-                            <skip>true</skip>
-                        </configuration>
-                    </execution>
                 </executions>
             </plugin>
         </plugins>
