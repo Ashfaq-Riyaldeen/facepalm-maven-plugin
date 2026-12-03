@@ -11,6 +11,7 @@ import dev.nichar.facepalm.engine.Finding;
 import dev.nichar.facepalm.pattern.ValueClassifier;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.annotation.Nonnull;
+import java.time.Instant;
 import java.util.Locale;
 import java.util.regex.Pattern;
 import javax.inject.Inject;
@@ -76,6 +77,15 @@ class PlaceholderSuppressorEvaluator implements FindingEvaluator {
             finding.log("Code or Format Description", -50, -100);
             return;
         }
+        // A sample token in an API spec, an HTTP client collection or docs is usually expired, or unsigned (#387). The
+        // claims are read without a key; a token without an expiry keeps its score.
+        JsonWebToken.parse(value).ifPresent(token -> {
+            if (token.isUnsigned()) {
+                finding.log("Unsigned JWT (alg: none)", 0, -60);
+            } else if (token.isExpiredAt(Instant.now().getEpochSecond())) {
+                finding.log("Expired JWT", 0, -60);
+            }
+        });
         final var lowerVal = normalize(value);
         // Penalize known dummy keywords to reduce false positives from sample data. Keywords are normalized like the
         // value, so configured ones with upper-case letters match too (#227).

@@ -9,9 +9,12 @@ import dev.nichar.facepalm.FacepalmConfig;
 import dev.nichar.facepalm.engine.FileContext;
 import dev.nichar.facepalm.engine.Finding;
 import jakarta.annotation.Nonnull;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -32,6 +35,25 @@ class SurroundingContextEvaluator implements FindingEvaluator {
      * configuration has only a few lists (mock and production markers), so the cache stays small.
      */
     private static final Map<List<String>, Pattern> WORD_PATTERNS = new ConcurrentHashMap<>();
+
+    /**
+     * Markers that start a comment line, by file extension (lower case, with the dot): {@code #} in configuration and
+     * scripts, {@code //}, {@code /*} and {@code *} in code, {@code <!--} in markup (#387).
+     */
+    private static final Map<String, List<String>> COMMENT_MARKERS = commentMarkers();
+
+    /**
+     * Extensions of YAML and JSON files, where a value under an example key is a sample (#387).
+     */
+    private static final Set<String> EXAMPLE_KEY_EXTENSIONS = Set.of(".yaml", ".yml", ".json");
+
+    /**
+     * A line whose key is {@code example}, {@code examples}, {@code x-example} or {@code default}, in YAML
+     * ({@code example: ...}, {@code - example: ...}) or JSON ({@code "example": ...}). Possessive, so it runs in linear
+     * time.
+     */
+    private static final Pattern EXAMPLE_KEY = Pattern.compile(
+        "^[\\s{\\[,-]*+[\"']?(?:example|examples|x-example|default)[\"']?\\s*+:", Pattern.CASE_INSENSITIVE);
 
     @Inject
     private FacepalmConfig config;
@@ -57,6 +79,58 @@ class SurroundingContextEvaluator implements FindingEvaluator {
         if (containsWord(chunk, conf.getProdContextMarkers())) {
             finding.log("Production Context Keywords Found", 20, 0);
         }
+
+        // A commented-out line usually holds a sample, and a value under an example key in an API spec is one (#387).
+        // Discounts, not suppressions: a real secret in a comment or an example is still a leak.
+        final var line = context.getLineOrEmpty(idx);
+        final var extension = extension(context);
+        if (isCommentLine(line, extension)) {
+            finding.log("Commented-Out Line", 0, -40);
+        }
+        if (EXAMPLE_KEY_EXTENSIONS.contains(extension) && EXAMPLE_KEY.matcher(line).find()) {
+            finding.log("Example Key", 0, -60);
+        }
+    }
+
+    /**
+     * Whether the line starts with a comment marker of the file type, after leading whitespace.
+     */
+    static boolean isCommentLine(@Nonnull final String line, @Nonnull final String extension) {
+        final var stripped = line.stripLeading();
+        return COMMENT_MARKERS.getOrDefault(extension, List.of()).stream().anyMatch(stripped::startsWith);
+    }
+
+    /**
+     * Extension of the file, lower case with the dot; {@code .env} also for dotfiles such as {@code .env.local}.
+     */
+    @Nonnull
+    static String extension(@Nonnull final FileContext context) {
+        final var name = Objects.toString(context.getPath().getFileName(), "").toLowerCase(Locale.ROOT);
+        if (name.startsWith(".env")) {
+            return ".env";
+        }
+        final var dot = name.lastIndexOf('.');
+        return dot >= 0 ? name.substring(dot) : "";
+    }
+
+    @Nonnull
+    private static Map<String, List<String>> commentMarkers() {
+        final Map<String, List<String>> markers = new HashMap<>();
+        for (final var extension : List.of(".env", ".yaml", ".yml", ".sh", ".bash", ".zsh", ".conf", ".cfg", ".toml",
+            ".py", ".rb")) {
+            markers.put(extension, List.of("#"));
+        }
+        markers.put(".properties", List.of("#", "!"));
+        markers.put(".ini", List.of("#", ";"));
+        for (final var extension : List.of(".java", ".kt", ".kts", ".groovy", ".gradle", ".scala", ".js", ".jsx",
+            ".mjs",
+            ".cjs", ".ts", ".tsx", ".go", ".c", ".h", ".cc", ".cpp", ".hpp", ".cs", ".swift", ".rs", ".php", ".dart")) {
+            markers.put(extension, List.of("//", "/*", "*"));
+        }
+        for (final var extension : List.of(".xml", ".html", ".htm", ".md", ".markdown", ".xsd", ".wsdl")) {
+            markers.put(extension, List.of("<!--"));
+        }
+        return Map.copyOf(markers);
     }
 
     /**
