@@ -336,7 +336,8 @@ public class ScannerEngine {
             }
 
             private boolean isSkipDir(final Path dir) {
-                return ScannerEngine.isSkipDir(root, dir, skipDirs);
+                return engineConfig.getExcludedModuleDirectories().contains(dir)
+                    || ScannerEngine.isSkipDir(root, dir, skipDirs);
             }
         });
         return files;

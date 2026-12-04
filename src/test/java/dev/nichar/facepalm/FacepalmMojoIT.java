@@ -10,6 +10,8 @@ import static com.soebes.itf.extension.assertj.MavenITAssertions.assertThat;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.soebes.itf.jupiter.extension.MavenGoal;
 import com.soebes.itf.jupiter.extension.MavenJupiterExtension;
+import com.soebes.itf.jupiter.extension.MavenOption;
+import com.soebes.itf.jupiter.extension.MavenProjectSources;
 import com.soebes.itf.jupiter.extension.MavenTest;
 import com.soebes.itf.jupiter.extension.MavenVerbose;
 import com.soebes.itf.jupiter.extension.SystemProperty;
@@ -42,6 +44,94 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
 @MavenJupiterExtension
 @Execution(ExecutionMode.CONCURRENT)
 class FacepalmMojoIT {
+
+    @MavenTest
+    @MavenProjectSources(sources = "dev/nichar/facepalm/FacepalmMojoIT/reactor_lifecycle_project")
+    @MavenGoal("validate")
+    @SystemProperty(value = "skipReactorModules", content = "true")
+    void reactor_child_with_unreached_scan_phase_stays_covered(final MavenExecutionResult result)
+            throws IOException {
+        assertThat(result).isSuccessful();
+        final var root = result.getMavenProjectResult().getTargetProjectDirectory();
+        final var findings = new ObjectMapper().readTree(root.resolve("target/facepalm-findings.json").toFile());
+        Assertions.assertThat(findings.size()).isEqualTo(1);
+        Assertions.assertThat(findings.get(0).get("fileAbsolutePath").asText().replace('\\', '/'))
+            .endsWith("child/credentials.properties");
+        Assertions.assertThat(root.resolve("child/target/facepalm-findings.json")).doesNotExist();
+    }
+
+    @MavenTest
+    @MavenProjectSources(sources = "dev/nichar/facepalm/FacepalmMojoIT/reactor_project")
+    @MavenGoal("verify")
+    @SystemProperty(value = "skipReactorModules", content = "true")
+    void reactor_modules_are_scanned_once(final MavenExecutionResult result)
+            throws IOException {
+        assertReactorFindings(result);
+    }
+
+    @MavenTest
+    @MavenProjectSources(sources = "dev/nichar/facepalm/FacepalmMojoIT/reactor_direct_project")
+    @MavenGoal("facepalm:scan")
+    @SystemProperty(value = "skipReactorModules", content = "true")
+    void reactor_direct_goal_uses_default_cli_configuration(final MavenExecutionResult result) throws IOException {
+        assertDirectConfigurationFindings(result);
+    }
+
+    private static void assertReactorFindings(final MavenExecutionResult result) throws IOException {
+        assertThat(result).isSuccessful();
+        final var root = result.getMavenProjectResult().getTargetProjectDirectory();
+        for (final var module : List.of("first", "second", ".")) {
+            assertSingleFinding(result, module, module.equals(".") ? "skipped" : module);
+        }
+        Assertions.assertThat(root.resolve("skipped/target/facepalm-findings.json")).doesNotExist();
+    }
+
+    private static void assertDirectConfigurationFindings(final MavenExecutionResult result) throws IOException {
+        assertThat(result).isSuccessful();
+        assertSingleFinding(result, ".", "skipped");
+        assertSingleFinding(result, "first", "first");
+        assertSingleFinding(result, "unbound", "unbound");
+        Assertions.assertThat(result.getMavenProjectResult().getTargetProjectDirectory()
+            .resolve("skipped/target/facepalm-findings.json")).doesNotExist();
+    }
+
+    private static void assertSingleFinding(final MavenExecutionResult result,
+                                            final String module,
+                                            final String owner) throws IOException {
+        final var findings = new ObjectMapper().readTree(result.getMavenProjectResult().getTargetProjectDirectory()
+            .resolve(module).resolve("target/facepalm-findings.json").toFile());
+        Assertions.assertThat(findings.size()).isEqualTo(1);
+        Assertions.assertThat(findings.get(0).get("fileAbsolutePath").asText().replace('\\', '/'))
+            .endsWith(owner + "/credentials.properties");
+    }
+
+    @MavenTest
+    @MavenProjectSources(sources = "dev/nichar/facepalm/FacepalmMojoIT/reactor_project")
+    @MavenGoal("verify")
+    void reactor_legacy_default_keeps_parent_findings(final MavenExecutionResult result)
+            throws IOException {
+        assertThat(result).isSuccessful();
+        final var root = result.getMavenProjectResult().getTargetProjectDirectory();
+        Assertions.assertThat(new ObjectMapper().readTree(root.resolve("target/facepalm-findings.json").toFile())
+            .size())
+            .isEqualTo(3);
+        assertThat(result).out().warn().filteredOn(line -> line.startsWith("Child modules are scanned again"))
+            .hasSize(1);
+    }
+
+    @MavenTest
+    @MavenProjectSources(sources = "dev/nichar/facepalm/FacepalmMojoIT/reactor_project")
+    @MavenGoal("verify")
+    @MavenOption("-N")
+    @SystemProperty(value = "skipReactorModules", content = "true")
+    void reactor_non_recursive(final MavenExecutionResult result) throws IOException {
+        assertThat(result).isSuccessful();
+        final var root = result.getMavenProjectResult().getTargetProjectDirectory();
+        Assertions.assertThat(new ObjectMapper().readTree(root.resolve("target/facepalm-findings.json").toFile())
+            .size())
+            .isEqualTo(3);
+        Assertions.assertThat(root.resolve("first/target/facepalm-findings.json")).doesNotExist();
+    }
 
     @MavenTest
     @MavenGoal("facepalm:scan")
