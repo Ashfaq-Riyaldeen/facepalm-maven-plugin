@@ -75,7 +75,10 @@ public class FacepalmCLI implements Callable<Integer> {
     @Parameters(index = "0", arity = "0..1", paramLabel = "<directory>", description = "Directory to scan. Default: the current directory.")
     private Path directory;
 
-    @Option(names = "--output", paramLabel = "<dir>", description = "Directory for facepalm-findings.json and facepalm-statistics.json. Default: <directory>/target.")
+    @Option(names = "--formats", paramLabel = "<format,...>", description = "Finding reports: json, html, sarif. Default: ${DEFAULT-VALUE}.")
+    private String formats;
+
+    @Option(names = "--output", paramLabel = "<dir>", description = "Directory for selected reports and facepalm-statistics.json. Default: <directory>/target.")
     private Path output;
 
     @Option(names = "--threads", paramLabel = "<n>", description = "Thread pool size for parallel scanning. Default: the number of CPUs.")
@@ -186,7 +189,7 @@ public class FacepalmCLI implements Callable<Integer> {
         final var stagedFiles = staged ? StagedFiles.of(root()) : null;
         // Closing stops the git process that served the staged contents (#436); a null resource is skipped.
         try (stagedFiles) {
-            runner.run(root(), output(), stagedFiles);
+            runner.run(root(), output(), version, stagedFiles);
             return EXIT_OK;
         } catch (ScanFailedException e) {
             log.error(e.getMessage());
@@ -206,8 +209,10 @@ public class FacepalmCLI implements Callable<Integer> {
         engine.setFailOnScanError(failOnScanError);
         final var scoring = new ScoringConfig(scoringStrategy, errorThreshold, warningThreshold, showScoring,
             showDetails, failOnError, failOnWarnings);
-        return new FacepalmConfig(engine, scoring, new EvaluatorConfig(), new PostProcessorConfig(),
+        final var config = new FacepalmConfig(engine, scoring, new EvaluatorConfig(), new PostProcessorConfig(),
             new PatternConfig());
+        config.setFormats(CommaSeparatedValues.split(formats));
+        return config;
     }
 
     /**
@@ -285,6 +290,7 @@ public class FacepalmCLI implements Callable<Integer> {
             final var engine = new EngineConfig();
             final var scoring = new ScoringConfig();
             defaults = Map.ofEntries(
+                Map.entry("--formats", String.join(",", new FacepalmConfig().getFormats())),
                 Map.entry("--max-file-size-bytes", String.valueOf(engine.getMaxFileSizeBytes())),
                 Map.entry("--skip-binary-regex", engine.getSkipBinaryRegex()),
                 Map.entry("--show-processed", String.valueOf(engine.isShowProcessed())),

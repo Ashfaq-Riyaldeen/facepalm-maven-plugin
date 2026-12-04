@@ -8,6 +8,7 @@ package dev.nichar.facepalm;
 import static dev.nichar.facepalm.configurator.CommaSeparatedConfigurator.COMMA_SEPARATED_CONFIGURATOR;
 
 import com.google.inject.Guice;
+import dev.nichar.facepalm.config.CommaSeparatedValues;
 import dev.nichar.facepalm.config.EngineConfig;
 import dev.nichar.facepalm.config.EvaluatorConfig;
 import dev.nichar.facepalm.config.PatternConfig;
@@ -23,6 +24,7 @@ import dev.nichar.facepalm.module.MavenFacepalmLog;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.File;
+import java.util.Properties;
 import java.util.Set;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
@@ -205,6 +207,20 @@ public class FacepalmMojo extends AbstractMojo {
     @Parameter(property = "facepalm.skip", defaultValue = "false")
     private boolean skip;
 
+    /** Finding report formats to generate. */
+    @Parameter(property = "formats", defaultValue = "json")
+    private Set<String> formats;
+
+    /** Explicit command-line properties take precedence over literal POM format configuration. */
+    @Parameter(defaultValue = "${session.userProperties}", readonly = true)
+    private Properties userProperties;
+
+    static Set<String> reportFormats(final Set<String> configured, final Properties properties) {
+        return properties != null && properties.containsKey("formats")
+            ? CommaSeparatedValues.split(properties.getProperty("formats"))
+            : configured;
+    }
+
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
         if (skip) {
@@ -222,6 +238,7 @@ public class FacepalmMojo extends AbstractMojo {
         final var scoring = new ScoringConfig(scoringStrategy, errorThreshold, warningThreshold, showScoring,
             showDetails, failOnError, failOnWarnings);
         final var effectiveConfig = new FacepalmConfig(engine, scoring, evaluators, postProcessing, patterns);
+        effectiveConfig.setFormats(reportFormats(formats, userProperties));
 
         // Discover components using Sisu indexing.
         final var space = new URLClassSpace(getClass().getClassLoader());

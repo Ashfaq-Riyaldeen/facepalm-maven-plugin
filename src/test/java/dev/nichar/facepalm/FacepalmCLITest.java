@@ -49,6 +49,18 @@ class FacepalmCLITest {
     }
 
     @Test
+    void report_formats_are_available_on_the_command_line(@TempDir final Path output) {
+        assertThat(parse("--formats", "HTML,sarif").config().getFormats()).containsExactlyInAnyOrder("html", "sarif");
+        final var result = execute("--formats", "html,sarif", "--output", output.toString(),
+            FIXTURES.resolve("clean_project").toString());
+        assertThat(result.exitCode()).isZero();
+        assertThat(output.resolve("facepalm-report.html")).exists();
+        assertThat(output.resolve("facepalm-report.sarif")).exists();
+        assertThat(output.resolve("facepalm-findings.json")).doesNotExist();
+        assertThat(execute("--formats", "xml").exitCode()).isEqualTo(FacepalmCLI.EXIT_ERROR);
+    }
+
+    @Test
     void clean_directory_exits_with_0(@TempDir final Path output) {
         final var result = execute("--output", output.toString(), FIXTURES.resolve("clean_project").toString());
 
@@ -150,6 +162,7 @@ class FacepalmCLITest {
     @Test
     void defaults_match_the_maven_goal() {
         final var config = parse().config();
+        assertThat(config.getFormats()).containsExactly(mojoDefault("formats"));
         final var engine = config.getEngine();
         final var scoring = config.getScoring();
 

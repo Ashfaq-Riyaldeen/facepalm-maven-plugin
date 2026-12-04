@@ -80,7 +80,8 @@ line as in Maven.
 
 | Option | Maven parameter | Default |
 |---|---|---|
-| `--output <dir>` | (`project.build.directory`) | `<directory>/target`: where `facepalm-findings.json` and `facepalm-statistics.json` are written |
+| `--output <dir>` | (`project.build.directory`) | `<directory>/target`: where selected reports and `facepalm-statistics.json` are written |
+| `--formats <format,...>` | `formats` | `json`; supported: `json`, `html`, `sarif` |
 | `--threads <n>` | `threads` | the number of CPUs |
 | `--max-file-size-bytes <bytes>` | `maxFileSizeBytes` | `5242880` |
 | `--skip-binary-regex <regex>` | `skipBinaryRegex` | `.*\.(png\|jpg\|jpeg\|gif\|pdf\|zip\|jar\|class\|tar\|gz\|exe\|dll)$` |
@@ -150,3 +151,7 @@ In code and tests, call `FacepalmCLI.run(args)`: it returns the exit code withou
 
 - [Git Hooks](git-hooks.md#without-maven) - a pre-commit hook that runs the jar.
 - [Configuration](configuration.md) - what each parameter does.
+
+## Select report formats
+
+Use `--formats json,html,sarif` to generate the selected finding reports under `--output`. The default is `json`. Statistics are written independently of this selection.

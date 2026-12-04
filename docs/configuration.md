@@ -134,3 +134,7 @@ You can override parameters directly from the command line:
 ```bash
 mvn facepalm:scan -Dscoring.strategy=GATEKEEPER -DfailOnWarnings=true -DshowDetails=true
 ```
+
+## Report formats
+
+`formats` (`-Dformats`, default `json`) selects comma-separated finding reports: `json`, `html`, and `sarif`. For example, `<formats>json,html,sarif</formats>` or `-Dformats=json,html,sarif` generates all three. Names are case-insensitive; whitespace and duplicates are ignored. Empty selection uses `json`; unknown names fail before scanning.

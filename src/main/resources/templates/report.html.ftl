@@ -138,7 +138,7 @@
         <#if leak.occurrences??>
             <#list leak.occurrences as occ>
                 <div class="occ">
-                    <div class="occ-head"><span>📄 ${occ.relativePath}</span><span>Line ${occ.lineNumber}</span></div>
+                    <div class="occ-head"><span>📄 ${occ.relativePath}</span><span>Line ${occ.lineNumber} (${occ.severity})</span></div>
                     <pre><code>${occ.snippet}</code></pre>
                 </div>
             </#list>
@@ -160,9 +160,9 @@
         </div>
     </div>
     <nav style="display:flex; flex-direction:column; gap:8px">
-        <a href="#section-error" class="nav-item"><span>🔴 Error</span><span class="badge error">80+</span></a>
-        <a href="#section-warning" class="nav-item"><span>🟠 Warning</span><span class="badge warning">40-79</span></a>
-        <a href="#section-info" class="nav-item"><span>🔵 Info</span><span class="badge info">0-39</span></a>
+        <a href="#section-error" class="nav-item"><span>🔴 Error</span><span class="badge error">${summary.errorThreshold}+</span></a>
+        <a href="#section-warning" class="nav-item"><span>🟠 Warning</span><span class="badge warning">${summary.warningThreshold} to &lt;${summary.errorThreshold}</span></a>
+        <a href="#section-info" class="nav-item"><span>🔵 Info</span><span class="badge info">&lt;${summary.warningThreshold}</span></a>
     </nav>
     <div style="margin-top:auto; font-size:0.7rem; color:var(--text-muted);">
         v${metadata.scannerVersion}<br>${metadata.timestamp}
@@ -175,10 +175,10 @@
         <p style="color: var(--text-muted); margin-bottom: 3rem;">Prioritized leaked credentials and security risks.</p>
 
         <section id="section-error">
-            <h2 style="color:var(--err); border-bottom: 2px solid var(--err); padding-bottom: 0.5rem; margin-bottom: 1.5rem;">Critical / Error (80-100)</h2>
+            <h2 style="color:var(--err); border-bottom: 2px solid var(--err); padding-bottom: 0.5rem; margin-bottom: 1.5rem;">Critical / Error (${summary.errorThreshold}+)</h2>
             <#assign errCount = 0>
             <#list leaks as leak>
-                <#if (leak.aggregateScore >= 80)>
+                <#if (leak.severity == "ERROR")>
                     <#assign errCount++>
                     <@renderLeak leak=leak sClass="error" />
                 </#if>
@@ -187,10 +187,10 @@
         </section>
 
         <section id="section-warning" style="margin-top: 4rem;">
-            <h2 style="color:var(--warn); border-bottom: 2px solid var(--warn); padding-bottom: 0.5rem; margin-bottom: 1.5rem;">Warning (40-79)</h2>
+            <h2 style="color:var(--warn); border-bottom: 2px solid var(--warn); padding-bottom: 0.5rem; margin-bottom: 1.5rem;">Warning (${summary.warningThreshold} to &lt;${summary.errorThreshold})</h2>
             <#assign warnCount = 0>
             <#list leaks as leak>
-                <#if (leak.aggregateScore >= 40 && leak.aggregateScore < 80)>
+                <#if (leak.severity == "WARNING")>
                     <#assign warnCount++>
                     <@renderLeak leak=leak sClass="warning" />
                 </#if>
@@ -199,15 +199,23 @@
         </section>
 
         <section id="section-info" style="margin-top: 4rem;">
-            <h2 style="color:var(--info); border-bottom: 2px solid var(--info); padding-bottom: 0.5rem; margin-bottom: 1.5rem;">Info (0-39)</h2>
+            <h2 style="color:var(--info); border-bottom: 2px solid var(--info); padding-bottom: 0.5rem; margin-bottom: 1.5rem;">Info (&lt;${summary.warningThreshold})</h2>
             <#assign infoCount = 0>
             <#list leaks as leak>
-                <#if (leak.aggregateScore < 40)>
+                <#if (leak.severity == "INFO")>
                     <#assign infoCount++>
                     <@renderLeak leak=leak sClass="info" />
                 </#if>
             </#list>
             <#if infoCount == 0><p style="color:var(--text-muted)">No low-risk secrets found.</p></#if>
+        </section>
+        <section id="section-suppressed">
+            <h2>Suppressed findings</h2>
+            <#list leaks as leak>
+                <#if leak.severity == "SUPPRESSED">
+                    <@renderLeak leak=leak sClass="info" />
+                </#if>
+            </#list>
         </section>
     </div>
 </main>

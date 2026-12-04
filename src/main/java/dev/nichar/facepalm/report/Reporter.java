@@ -6,6 +6,7 @@
 package dev.nichar.facepalm.report;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.google.common.net.PercentEscaper;
 import dev.nichar.facepalm.FacepalmConfig;
 import dev.nichar.facepalm.engine.FacepalmLog;
 import dev.nichar.facepalm.engine.FacepalmRunner;
@@ -72,9 +73,8 @@ public class Reporter {
     }
 
     /**
-     * Executes the full reporting pipeline, including console logs and file generation.
+     * Generates the selected HTML and SARIF report files.
      */
-    @SuppressWarnings("unused") // TODO: SARIF + HTML reporting.
     public void performReporting(@Nonnull final List<Finding> findings,
                                  @Nonnull final ScanStatistics stats,
                                  @Nonnull final String rootPath,
@@ -82,8 +82,12 @@ public class Reporter {
                                  @Nonnull final Path outputPathBase) throws Exception {
 
         final var report = buildReport(findings, stats, rootPath, version);
-        generateHtml(report, outputPathBase.resolve("facepalm-report.html"));
-        generateSarif(report, outputPathBase.resolve("facepalm-report.sarif").toFile());
+        if (context.getFormats().contains("html")) {
+            generateHtml(report, outputPathBase.resolve("facepalm-report.html"));
+        }
+        if (context.getFormats().contains("sarif")) {
+            generateSarif(report, outputPathBase.resolve("facepalm-report.sarif").toFile());
+        }
     }
 
     /**
@@ -122,12 +126,28 @@ public class Reporter {
         driver.put("name", "Facepalm");
         driver.put("version", report.getMetadata().getScannerVersion());
 
+        final var rules = driver.putArray("rules");
+        report.getRuleDictionary().values().stream().sorted(Comparator.comparing(ScanReport.RuleDefinition::getId))
+            .forEach(rule -> {
+                final var node = rules.addObject();
+                node.put("id", rule.getId());
+                node.put("name", rule.getName());
+                node.putObject("shortDescription").put("text", rule.getDescription());
+            });
         final var results = run.putArray("results");
+        final var pathEscaper = new PercentEscaper("/-._~", false);
         for (final var leak : report.getLeaks()) {
             for (final var occ : leak.getOccurrences()) {
+                if (occ.getSeverity() == Severity.SUPPRESSED) {
+                    continue;
+                }
                 final var result = results.addObject();
-                result.put("ruleId", leak.getPrimaryRuleId());
-                result.put("level", leak.getTotalRisk() > 80 ? "error" : "warning");
+                result.put("ruleId", occ.getRuleId());
+                result.put("level", switch (occ.getSeverity()) {
+                    case ERROR -> "error";
+                    case WARNING -> "warning";
+                    default -> "note";
+                });
 
                 final var message = result.putObject("message");
                 message.put("text", "Secret detected: " + leak.getMaskedSecret());
@@ -135,7 +155,8 @@ public class Reporter {
                 final var locations = result.putArray("locations");
                 final var loc = locations.addObject();
                 final var phys = loc.putObject("physicalLocation");
-                phys.putObject("artifactLocation").put("uri", occ.getRelativePath().replace("\\", "/"));
+                phys.putObject("artifactLocation").put("uri", pathEscaper.escape(occ.getRelativePath().replace("\\",
+                    "/")));
                 phys.putObject("region").put("startLine", occ.getLineNumber());
             }
         }
@@ -160,6 +181,12 @@ public class Reporter {
             .collect(Collectors.groupingBy(Finding::getDeduplicationHash));
 
         final var ruleDict = new HashMap<String, ScanReport.RuleDefinition>();
+        for (final var finding : findings) {
+            ruleDict.putIfAbsent(finding.getPatternName(), ScanReport.RuleDefinition.builder()
+                .id(finding.getPatternName()).name(finding.getPatternName())
+                .description("Automated detection for " + finding.getPatternName())
+                .remediation("Revoke the secret immediately and update configuration.").build());
+        }
 
         final var leaks = grouped.entrySet().stream().map(entry -> {
             final var deduplicationHash = entry.getKey();
@@ -174,25 +201,22 @@ public class Reporter {
                 .distinct()
                 .collect(Collectors.toList());
 
-            // Initialize metadata for the primary detection pattern.
-            ruleDict.putIfAbsent(
-                primary.getPatternName(), ScanReport.RuleDefinition.builder()
-                    .id(primary.getPatternName())
-                    .name(primary.getPatternName())
-                    .description("Automated detection for " + primary.getPatternName())
-                    .remediation("Revoke the secret immediately and update configuration.")
-                    .build());
-
             return ScanReport.UniqueLeak.builder()
                 .primaryRuleId(primary.getPatternName())
                 .totalRisk(maxRisk)
                 .totalConfidence(maxConfidence)
                 .aggregateScore(maxScore)
+                .severity(occs.stream().map(f -> f.getSeverity(scoringConfig))
+                    .filter(severity -> severity != Severity.SUPPRESSED)
+                    .max(Comparator.naturalOrder()).orElse(Severity.SUPPRESSED))
                 .maskedSecret(primary.getMaskedSecret())
                 .hash(deduplicationHash)
                 .scoreHistory(combinedHistory)
                 .occurrences(occs.stream().map(f -> ScanReport.Occurrence.builder()
-                    .relativePath(f.getContext().getPath().toString())
+                    .relativePath(Path.of(rootPath).toAbsolutePath().normalize()
+                        .relativize(f.getContext().getPath().toAbsolutePath().normalize()).toString())
+                    .severity(f.getSeverity(scoringConfig))
+                    .ruleId(f.getPatternName())
                     .absolutePath(f.getContext().getPath().toAbsolutePath().toString())
                     .lineNumber(f.getLineNumber())
                     .snippet(f.getMaskedSnippet())
@@ -213,9 +237,10 @@ public class Reporter {
                 .totalLeaksFound(leaks.size())
                 .totalOccurrences(findings.size())
                 .filesScanned((int) stats.getFilesScanned().sum())
-                .criticalCount((int) leaks.stream().filter(l -> l.getAggregateScore() > 80).count())
-                .warningCount((int) leaks.stream().filter(l -> l.getAggregateScore() <= 80 && l
-                    .getAggregateScore() > 40).count())
+                .criticalCount((int) leaks.stream().filter(l -> l.getSeverity() == Severity.ERROR).count())
+                .warningCount((int) leaks.stream().filter(l -> l.getSeverity() == Severity.WARNING).count())
+                .errorThreshold(scoringConfig.getErrorThreshold())
+                .warningThreshold(scoringConfig.getWarningThreshold())
                 .build())
             .ruleDictionary(ruleDict)
             .leaks(leaks)

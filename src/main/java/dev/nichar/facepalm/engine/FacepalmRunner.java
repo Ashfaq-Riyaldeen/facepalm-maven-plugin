@@ -57,7 +57,7 @@ public class FacepalmRunner {
     public void run(@Nonnull final Path root,
                     @Nonnull final Path outputDir,
                     @Nonnull final String version) throws Exception {
-        run(root, outputDir, (StagedFiles) null);
+        run(root, outputDir, version, null);
     }
 
     /**
@@ -71,6 +71,15 @@ public class FacepalmRunner {
                     @Nonnull final Path outputDir,
                     @Nullable final StagedFiles staged) throws Exception {
 
+        run(root, outputDir, "unknown", staged);
+    }
+
+    /** Executes a scan with version metadata and optional staged content. */
+    public void run(@Nonnull final Path root,
+                    @Nonnull final Path outputDir,
+                    @Nonnull final String version,
+                    @Nullable final StagedFiles staged) throws Exception {
+        final var formats = context.getFormats();
         getLog().info(staged == null ? "Scanning " + root : "Scanning the staged files in " + root);
 
         final var resultsFile = new File(outputDir.toFile(), "facepalm-findings.json");
@@ -79,6 +88,8 @@ public class FacepalmRunner {
         // (#228).
         Files.deleteIfExists(resultsFile.toPath());
         Files.deleteIfExists(statisticsFile.toPath());
+        Files.deleteIfExists(outputDir.resolve("facepalm-report.html"));
+        Files.deleteIfExists(outputDir.resolve("facepalm-report.sarif"));
 
         final var outcome = engine.scanWithFailures(root, staged);
         final var findings = outcome.findings();
@@ -88,7 +99,13 @@ public class FacepalmRunner {
         reporter.printLogs(stats, findings, failedOnScanError);
 
         // Persist findings for downstream report generation.
-        saveFindingsToJson(findings, resultsFile);
+        Files.createDirectories(outputDir);
+        if (formats.contains("json")) {
+            saveFindingsToJson(findings, resultsFile);
+        }
+        if (formats.contains("html") || formats.contains("sarif")) {
+            reporter.performReporting(findings, stats, root.toString(), version, outputDir);
+        }
         // A separate file: facepalm-findings.json is a JSON array that consumers read as a list of findings.
         new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(statisticsFile, ScanStatisticsReport.from(
             stats));

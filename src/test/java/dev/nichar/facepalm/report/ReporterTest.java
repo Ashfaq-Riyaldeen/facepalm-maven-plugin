@@ -183,6 +183,73 @@ class ReporterTest {
         assertThat(lines).contains("INFO SCAN RESULT : SUCCESS", "INFO Informational findings detected.");
     }
 
+    @Test
+    void configured_severities_paths_and_suppressions_are_preserved(@TempDir final Path root) throws Exception {
+        final var reporter = reporter();
+        final var config = new FacepalmConfig();
+        config.getScoring().setErrorThreshold(60);
+        config.getScoring().setWarningThreshold(30);
+        setContext(reporter, config);
+        final var error = Finding.builder().patternName("GitHub Token").deduplicationHash("hash90")
+            .secretValue(SECRET).lineNumber(1).riskScore(90).confidenceScore(90)
+            .context(new FileContext(root.resolve("file #100% caf\u00e9.properties"), "", List.of()))
+            .contextSnippet("<script>alert(1)</script> " + SECRET).build();
+        final var warning = finding(root, 70, 70);
+        final var info = finding(root, 10, 10);
+        final var suppressed = finding(root, 100, 100);
+        suppressed.suppress("facepalm:ignore", "synthetic fixture");
+        final var report = reporter.buildReport(List.of(error, warning, info, suppressed),
+            new ScanStatistics(), root.toString(), "1.2.3");
+        assertThat(report.getSummary().getCriticalCount()).isEqualTo(1);
+        assertThat(report.getSummary().getWarningCount()).isEqualTo(1);
+        final var html = root.resolve("report.html");
+        reporter.generateHtml(report, html);
+        assertThat(Files.readString(html)).contains("1.2.3", "60+", "Suppressed findings", "&lt;script&gt;")
+            .doesNotContain(SECRET, "<script>alert(1)</script>");
+        final var sarif = root.resolve("report.sarif");
+        reporter.generateSarif(report, sarif.toFile());
+        final var json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(sarif.toFile());
+        assertThat(json.path("version").asText()).isEqualTo("2.1.0");
+        final var results = json.path("runs").get(0).path("results");
+        assertThat(results).hasSize(3);
+        assertThat(results.findValuesAsText("level")).containsExactly("error", "warning", "note");
+        assertThat(Files.readString(sarif)).contains("file%20%23100%25%20caf%C3%A9.properties").doesNotContain(SECRET);
+    }
+
+    @Test
+    void exact_thresholds_and_fixed_severities_classify_reports(@TempDir final Path root) throws Exception {
+        final var reporter = reporter();
+        final var config = new FacepalmConfig();
+        config.getScoring().setStrategy(dev.nichar.facepalm.engine.ScoringStrategy.AVERAGE);
+        setContext(reporter, config);
+        final var error = finding(root, 80, 80);
+        final var warning = finding(root, 40, 40);
+        final var fixed = Finding.builder().patternName("Unused Suppression").deduplicationHash("fixed")
+            .secretValue("marker").lineNumber(1).riskScore(100).confidenceScore(100)
+            .context(new FileContext(root.resolve("app.properties"), "", List.of()))
+            .fixedSeverity(dev.nichar.facepalm.engine.Severity.WARNING).build();
+        final var report = reporter.buildReport(List.of(error, warning, fixed), new ScanStatistics(),
+            root.toString(), "test");
+        assertThat(report.getSummary().getCriticalCount()).isEqualTo(1);
+        assertThat(report.getSummary().getWarningCount()).isEqualTo(2);
+    }
+
+    @Test
+    void mixed_group_exports_only_active_occurrences(@TempDir final Path root) throws Exception {
+        final var reporter = reporter();
+        final var active = finding(root, 70, 70);
+        final var suppressed = finding(root, 70, 70);
+        suppressed.suppress(".facepalmignore:1", "fixture");
+        final var report = reporter.buildReport(List.of(active, suppressed), new ScanStatistics(), root.toString(),
+            "test");
+        assertThat(report.getLeaks()).hasSize(1);
+        assertThat(report.getLeaks().get(0).getSeverity()).isEqualTo(dev.nichar.facepalm.engine.Severity.WARNING);
+        final var output = root.resolve("mixed.sarif");
+        reporter.generateSarif(report, output.toFile());
+        final var json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(output.toFile());
+        assertThat(json.path("runs").get(0).path("results")).hasSize(1);
+    }
+
     private static Finding finding(final Path dir, final int risk, final int confidence) {
         final var path = dir.resolve("application.properties");
         final var line = "token=" + SECRET;

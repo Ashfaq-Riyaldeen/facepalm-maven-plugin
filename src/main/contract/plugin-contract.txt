@@ -16,6 +16,7 @@ param scan.evaluators type=dev.nichar.facepalm.config.EvaluatorConfig required=f
 param scan.failOnError type=boolean required=false property=failOnError default=true
 param scan.failOnScanError type=boolean required=false property=failOnScanError default=true
 param scan.failOnWarnings type=boolean required=false property=failOnWarnings default=false
+param scan.formats type=java.util.Set required=false property=formats default=json
 param scan.maxFileSizeBytes type=long required=false property=maxFileSizeBytes default=5242880
 param scan.patterns type=dev.nichar.facepalm.config.PatternConfig required=false
 param scan.postProcessing type=dev.nichar.facepalm.config.PostProcessorConfig required=false

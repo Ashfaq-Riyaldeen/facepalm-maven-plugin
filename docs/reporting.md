@@ -104,3 +104,11 @@ The same values are written to `facepalm-statistics.json` next to `facepalm-find
 | `bytesPerSecond` | Scanned bytes per second, or `null` if the scan was too short to measure. |
 
 Sizes in the log use decimal units (1 kB = 1,000 bytes).
+
+## Standalone HTML and SARIF
+
+The scan goal also writes standalone reports when requested with `-Dformats=json,html,sarif` (CLI: `--formats json,html,sarif`). Output files are `facepalm-findings.json`, `facepalm-report.html`, and `facepalm-report.sarif` in the scan output directory. Only selected formats are generated; statistics are always written. Include `json` when using the Maven site report described above.
+
+Reports use configured thresholds and fixed severities. HTML retains suppressed findings for audit; SARIF omits them and maps active findings to error, warning, or note. SARIF 2.1.0 uses paths relative to the scan root: scan from the repository root when uploading to GitHub code scanning. Uploading is a separate user action; the scanner makes no upload.
+
+Reports are written before findings fail the build. Each scan removes its previous report files, including formats no longer selected. Detected secrets and context snippets remain masked, and HTML repository content is escaped.

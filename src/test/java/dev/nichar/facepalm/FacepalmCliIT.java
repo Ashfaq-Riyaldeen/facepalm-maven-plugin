@@ -30,6 +30,15 @@ import org.junit.jupiter.api.io.TempDir;
 class FacepalmCliIT {
 
     @Test
+    void packaged_cli_generates_selected_reports(@TempDir final Path output) throws Exception {
+        final var result = run(fixture("clean_project"), output, "--formats", "html,sarif");
+        assertThat(result.exitCode()).as(result.out()).isZero();
+        assertThat(output.resolve("facepalm-report.html")).exists();
+        assertThat(output.resolve("facepalm-report.sarif")).exists();
+        assertThat(output.resolve("facepalm-findings.json")).doesNotExist();
+    }
+
+    @Test
     void clean_project_succeeds(@TempDir final Path output) throws Exception {
         final var result = run(fixture("clean_project"), output);
 

@@ -36,6 +36,18 @@ class FacepalmMojoTest {
      * Issue #72: the build error said "Unknown exception" and hid the cause.
      */
     @Test
+    void explicit_format_property_overrides_literal_pom_configuration() {
+        final var configured = java.util.Set.of("json", "html", "sarif");
+        final var properties = new java.util.Properties();
+        org.assertj.core.api.Assertions.assertThat(FacepalmMojo.reportFormats(configured, null)).isEqualTo(configured);
+        org.assertj.core.api.Assertions.assertThat(FacepalmMojo.reportFormats(configured, properties)).isEqualTo(
+            configured);
+        properties.setProperty("formats", " html,sarif ");
+        org.assertj.core.api.Assertions.assertThat(FacepalmMojo.reportFormats(configured, properties))
+            .containsExactlyInAnyOrder("html", "sarif");
+    }
+
+    @Test
     void execution_failure_states_the_cause() {
         final var cause = new IOException("Permission denied: target/facepalm-findings.json");
 
