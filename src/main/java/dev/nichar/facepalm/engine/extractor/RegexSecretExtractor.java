@@ -8,6 +8,7 @@ package dev.nichar.facepalm.engine.extractor;
 import dev.nichar.facepalm.FacepalmConfig;
 import dev.nichar.facepalm.engine.FileContext;
 import dev.nichar.facepalm.engine.Finding;
+import dev.nichar.facepalm.pattern.CompiledPatterns;
 import dev.nichar.facepalm.pattern.SecretPattern;
 import jakarta.annotation.Nonnull;
 import java.nio.charset.StandardCharsets;
@@ -39,17 +40,25 @@ public class RegexSecretExtractor implements SecretExtractor {
     @Nonnull
     @Override
     public List<Finding> extract(@Nonnull final FileContext context) {
+        return extract(context, true);
+    }
+
+    /** Exhaustive path is retained as the differential-test oracle. */
+    List<Finding> extract(@Nonnull final FileContext context, final boolean prefilter) {
         final List<Finding> findings = new ArrayList<>();
         final Set<String> localDedup = new HashSet<>();
-        final List<SecretPattern> activePatterns = config.getPatterns().getOverrides();
+        final var activePatterns = CompiledPatterns.of(config.getPatterns().getOverrides());
+        final long[] masks = new long[activePatterns.size()];
 
         // One matcher per single-line pattern for the whole file, reset for every line (#441): a new matcher per line
         // and pattern allocated about 220 bytes per scanned byte. Multi-line patterns are matched on the whole content
         // below.
         final List<SecretPattern> singleLinePatterns = new ArrayList<>(activePatterns.size());
         final List<Matcher> matchers = new ArrayList<>(activePatterns.size());
-        for (final var sp : activePatterns) {
+        for (int index = 0; index < activePatterns.size(); index++) {
+            final var sp = activePatterns.get(index);
             if (!sp.isMultiLine()) {
+                masks[matchers.size()] = activePatterns.mask(index);
                 singleLinePatterns.add(sp);
                 matchers.add(sp.getPattern().matcher(""));
             }
@@ -59,6 +68,7 @@ public class RegexSecretExtractor implements SecretExtractor {
         final var lines = context.getLines();
         for (int i = 0; i < lines.size(); i++) {
             final var rawLine = lines.get(i);
+            final long candidates = prefilter ? activePatterns.candidates(rawLine) : -1L;
 
             // Collect every capture of the line first, so the snippet masks all of them, including values whose
             // finding is dropped as a duplicate (#218). Patterns match on the raw line (#211): quotes stay visible,
@@ -66,6 +76,9 @@ public class RegexSecretExtractor implements SecretExtractor {
             // none.
             List<Capture> captures = null;
             for (int p = 0; p < matchers.size(); p++) {
+                if (masks[p] != 0 && (masks[p] & candidates) == 0) {
+                    continue;
+                }
                 final var m = matchers.get(p).reset(rawLine);
                 while (m.find()) {
                     final var group = secretGroup(m);

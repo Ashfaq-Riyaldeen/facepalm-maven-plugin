@@ -78,6 +78,15 @@ class SecretPatternSamplesTest {
     void detects_positive_sample(final SecretPattern pattern) {
         assertThat(SAMPLES).as("missing samples for %s", pattern.getName()).containsKey(pattern.getName());
         final var positive = SAMPLES.get(pattern.getName())[0];
+        final var compiled = CompiledPatterns.of(java.util.List.of(pattern));
+        assertThat(SecretPatternRegistry.KEYWORDS).containsKey(pattern.getName());
+        for (final var sample : SAMPLES.get(pattern.getName())) {
+            assertThat(sample.toLowerCase(java.util.Locale.ROOT))
+                .containsAnyOf(SecretPatternRegistry.KEYWORDS.get(pattern.getName()).toArray(String[]::new));
+        }
+        if (!pattern.isMultiLine()) {
+            assertThat(compiled.candidates(positive) & compiled.mask(0)).isNotZero();
+        }
 
         assertThat(pattern.getPattern().matcher(positive).find()).as("%s in %s", pattern.getName(), positive).isTrue();
     }

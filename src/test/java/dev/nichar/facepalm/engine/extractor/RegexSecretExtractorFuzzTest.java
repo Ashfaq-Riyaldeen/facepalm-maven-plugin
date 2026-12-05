@@ -47,7 +47,11 @@ class RegexSecretExtractorFuzzTest {
         final var content = data.consumeRemainingAsString();
         // Split as ScannerEngine does.
         final var lines = Arrays.asList(content.split("\\R"));
-        for (final var finding : EXTRACTOR.extract(new FileContext(PATH, content, lines))) {
+        final var context = new FileContext(PATH, content, lines);
+        final var filtered = EXTRACTOR.extract(context);
+        org.assertj.core.api.Assertions.assertThat(filtered).usingRecursiveComparison()
+            .isEqualTo(EXTRACTOR.extract(context, false));
+        for (final var finding : filtered) {
             final var value = finding.getSecretValue();
             if (value.isEmpty() || !content.contains(value)) {
                 throw new IllegalStateException("Value not taken from the content: " + finding.getPatternName());

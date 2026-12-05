@@ -5,6 +5,7 @@
 
 package dev.nichar.facepalm.config;
 
+import dev.nichar.facepalm.pattern.CompiledPatterns;
 import dev.nichar.facepalm.pattern.SecretPattern;
 import dev.nichar.facepalm.pattern.SecretPatternRegistry;
 import java.util.ArrayList;
@@ -111,7 +112,7 @@ public class PatternConfig {
         if (active.isEmpty()) {
             throw new IllegalArgumentException("At least one detection pattern must remain active");
         }
-        return active;
+        return CompiledPatterns.of(active);
     }
 
     /** Returns whether additional patterns were explicitly configured. */

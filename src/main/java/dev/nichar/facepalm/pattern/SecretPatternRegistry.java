@@ -7,6 +7,7 @@ package dev.nichar.facepalm.pattern;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 import lombok.experimental.UtilityClass;
 
@@ -199,6 +200,44 @@ public class SecretPatternRegistry {
             "(?:api[_-]?key|secret|token|client[_-]?secret)" + KEYWORD_SUFFIX, 16), 65, 70, false),
         new SecretPattern("Generic Password Assignment", genericAssignment(
             "(?:password|passwd|pwd|(?<![a-z])pass(?:phrase)?)", 8), 50, 40, false));
+
+    /** Mandatory literal alternatives for each built-in; a hit only permits the regex to run. */
+    static final Map<String, List<String>> KEYWORDS = Map.ofEntries(
+        Map.entry("AWS Access Key", List.of("akia", "asia")),
+        Map.entry("AWS Secret Key", List.of("aws_")),
+        Map.entry("Google API Key", List.of("aiza")),
+        Map.entry("Firebase Key", List.of("aaaa")),
+        Map.entry("Heroku API Key", List.of("heroku")),
+        Map.entry("Azure OpenAI Key", List.of("azure", "openai")),
+        Map.entry("Azure Storage Account Key", List.of("accountkey", "storage")),
+        Map.entry("MongoDB Connection", List.of("mongodb")),
+        Map.entry("PostgreSQL Connection", List.of("postgres")),
+        Map.entry("MySQL Connection", List.of("mysql")),
+        Map.entry("Redis Password", List.of("redis")),
+        Map.entry("SQL Server Password", List.of("password")),
+        Map.entry("OpenAI Project Key", List.of("sk-")),
+        Map.entry("OpenAI API Key", List.of("sk-")),
+        Map.entry("Anthropic API Key", List.of("sk-ant-api03-")),
+        Map.entry("HuggingFace Token", List.of("hf_")),
+        Map.entry("Replicate API Token", List.of("r8_")),
+        Map.entry("Cohere API Key", List.of("cohere")),
+        Map.entry("Mistral API Key", List.of("mistral")),
+        Map.entry("Groq API Key", List.of("gsk_")),
+        Map.entry("Stripe Live Secret", List.of("sk_live_")),
+        Map.entry("Stripe Test Secret", List.of("sk_test_")),
+        Map.entry("GitHub Fine-Grained Token", List.of("github_pat_")),
+        Map.entry("GitHub Token", List.of("ghp_", "gho_", "ghu_", "ghs_", "ghr_")),
+        Map.entry("GitLab Token", List.of("glpat-")),
+        Map.entry("Slack Token", List.of("xoxb-", "xoxa-", "xoxp-", "xoxr-", "xoxs-")),
+        Map.entry("Twilio API Key", List.of("sk")),
+        Map.entry("Mailgun API Key", List.of("key-")),
+        Map.entry("Slack Webhook", List.of("hooks.slack.com")),
+        Map.entry("Discord Webhook", List.of("discord.com/api/webhooks/")),
+        Map.entry("Private Key Block", List.of("-----begin ")),
+        Map.entry("Basic Auth Header", List.of("authorization")),
+        Map.entry("JWT Token", List.of("eyj")),
+        Map.entry("Generic API Key Assignment", List.of("apikey", "api_key", "api-key", "secret", "token")),
+        Map.entry("Generic Password Assignment", List.of("pass", "pwd")));
 
     /**
      * Builds a generic pattern that captures a value of at least {@code minLength} characters assigned to the

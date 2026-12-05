@@ -46,6 +46,11 @@ Patterns compile once when Maven binds the configuration. Single-line patterns u
 
 Only use regexes from trusted configuration and follow the bounded matching guidance below: Java regexes can backtrack excessively, and compilation does not prove linear-time behavior. No automatic timeout is applied to custom regexes.
 
+Built-in single-line detectors use a shared ASCII keyword filter before running their regexes. Each detector's
+keywords are mandatory literal alternatives: a keyword hit permits matching but does not itself report a secret.
+Custom detectors always run, and multiline detectors continue to scan the complete file. The filter does not
+change the source text, capture offsets, or findings.
+
 To propose a new built-in pattern, see [Adding detection patterns](../CONTRIBUTING.md#adding-detection-patterns).
 
 ### Linear-time matching
