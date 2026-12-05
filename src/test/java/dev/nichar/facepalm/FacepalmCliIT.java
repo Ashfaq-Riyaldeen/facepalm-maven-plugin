@@ -7,6 +7,7 @@ package dev.nichar.facepalm;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
@@ -28,6 +29,18 @@ import org.junit.jupiter.api.io.TempDir;
  * "https://github.com/nikolas-charalambidis/facepalm-maven-plugin/blob/master/docs/requirements.md#nfr-01">NFR-01</a>
  */
 class FacepalmCliIT {
+
+    @Test
+    void cli_sarif_paths_remain_relative_to_scan_root(@TempDir final Path root, @TempDir final Path output)
+            throws Exception {
+        final var module = Files.createDirectories(root.resolve("module"));
+        Files.writeString(module.resolve("server.key"), Files.readString(fixture("private_key_project").resolve(
+            "src/main/resources/server.key")));
+        final var result = run(module, output, "--formats", "sarif");
+        assertThat(result.exitCode()).as(result.out()).isEqualTo(1);
+        final var report = new ObjectMapper().readTree(output.resolve("facepalm-report.sarif").toFile());
+        assertThat(report.findValuesAsText("uri")).containsExactly("server.key");
+    }
 
     @Test
     void packaged_cli_generates_selected_reports(@TempDir final Path output) throws Exception {

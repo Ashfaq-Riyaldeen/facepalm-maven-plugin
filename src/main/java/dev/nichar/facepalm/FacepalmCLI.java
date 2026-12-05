@@ -19,6 +19,7 @@ import dev.nichar.facepalm.engine.ScoringStrategy;
 import dev.nichar.facepalm.engine.StagedFiles;
 import dev.nichar.facepalm.module.FacepalmConfigModule;
 import dev.nichar.facepalm.module.FacepalmLogModule;
+import dev.nichar.facepalm.report.ReportFormats;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import jakarta.annotation.Nonnull;
 import java.io.IOException;
@@ -211,7 +212,7 @@ public class FacepalmCLI implements Callable<Integer> {
             showDetails, failOnError, failOnWarnings);
         final var config = new FacepalmConfig(engine, scoring, new EvaluatorConfig(), new PostProcessorConfig(),
             new PatternConfig());
-        config.setFormats(CommaSeparatedValues.split(formats));
+        config.setFormats(ReportFormats.normalize(CommaSeparatedValues.split(formats)));
         return config;
     }
 

@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.nichar.facepalm.FacepalmConfig;
 import dev.nichar.facepalm.TestContainer;
+import dev.nichar.facepalm.config.CommaSeparatedValues;
 import dev.nichar.facepalm.config.ScoringConfig;
 import dev.nichar.facepalm.engine.extractor.SecretExtractor;
 import dev.nichar.facepalm.report.FindingReport;
@@ -22,11 +23,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.PatternSyntaxException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Build failure policies for findings and incomplete scans.
@@ -187,13 +190,13 @@ class FacepalmRunnerTest {
     }
 
     @ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(strings = {
+    @ValueSource(strings = {
         "json", "html", "sarif", "json,html", "json,sarif", "html,sarif", "json,html,sarif" })
     void only_selected_formats_are_written(final String selection, @TempDir final Path temp) throws Exception {
         final var root = Files.createDirectory(temp.resolve("project"));
         final var output = temp.resolve("out");
         final var config = new FacepalmConfig();
-        config.setFormats(dev.nichar.facepalm.config.CommaSeparatedValues.split(selection));
+        config.setFormats(CommaSeparatedValues.split(selection));
         TestContainer.create(config).getInstance(FacepalmRunner.class).run(root, output, "test");
         assertThat(Files.exists(output.resolve("facepalm-findings.json"))).isEqualTo(selection.contains("json"));
         assertThat(Files.exists(output.resolve("facepalm-report.html"))).isEqualTo(selection.contains("html"));
@@ -208,14 +211,14 @@ class FacepalmRunnerTest {
         final var output = temp.resolve("out");
         Files.writeString(root.resolve("app.properties"), "password=synthetic-value-12345678");
         final var config = new FacepalmConfig();
-        config.setFormats(java.util.Set.of("json", "html", "sarif"));
+        config.setFormats(Set.of("json", "html", "sarif"));
         config.getScoring().setErrorThreshold(0);
         final var runner = TestContainer.create(config).getInstance(FacepalmRunner.class);
         assertThrows(ScanFailedException.class, () -> runner.run(root, output, "1.2.3"));
         assertThat(output.resolve("facepalm-findings.json")).exists();
         assertThat(Files.readString(output.resolve("facepalm-report.html"))).contains("1.2.3");
         assertThat(Files.readString(output.resolve("facepalm-report.sarif"))).contains("1.2.3");
-        config.setFormats(java.util.Set.of("sarif"));
+        config.setFormats(Set.of("sarif"));
         assertThrows(ScanFailedException.class, () -> runner.run(root, output, "1.2.3"));
         assertThat(output.resolve("facepalm-findings.json")).doesNotExist();
         assertThat(output.resolve("facepalm-report.html")).doesNotExist();
@@ -223,24 +226,6 @@ class FacepalmRunnerTest {
         config.getEngine().setSkipBinaryRegex("(");
         assertThrows(PatternSyntaxException.class, () -> runner.run(root, output, "test"));
         assertThat(output.resolve("facepalm-report.sarif")).doesNotExist();
-    }
-
-    @Test
-    void formats_are_normalized_and_invalid_formats_fail_before_scanning(@TempDir final Path root) throws Exception {
-        final var config = new FacepalmConfig();
-        config.setFormats(java.util.Set.of(" HTML ", "html", "SARIF"));
-        assertThat(config.getFormats()).containsExactlyInAnyOrder("html", "sarif");
-        config.setFormats(java.util.Set.of());
-        assertThat(config.getFormats()).containsExactly("json");
-        config.setFormats(null);
-        assertThat(config.getFormats()).containsExactly("json");
-        config.setFormats(java.util.Set.of(" "));
-        assertThat(config.getFormats()).containsExactly("json");
-        config.setFormats(java.util.Set.of("xml"));
-        assertThrows(IllegalArgumentException.class,
-            () -> TestContainer.create(config).getInstance(FacepalmRunner.class).run(root, root.resolve("out"),
-                "test"));
-        assertThat(root.resolve("out")).doesNotExist();
     }
 
     private static ScoringConfig scoring(final boolean failOnError, final boolean failOnWarnings) {

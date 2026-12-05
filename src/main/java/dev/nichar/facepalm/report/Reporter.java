@@ -11,6 +11,7 @@ import dev.nichar.facepalm.FacepalmConfig;
 import dev.nichar.facepalm.engine.FacepalmLog;
 import dev.nichar.facepalm.engine.FacepalmRunner;
 import dev.nichar.facepalm.engine.Finding;
+import dev.nichar.facepalm.engine.InlineSuppressor;
 import dev.nichar.facepalm.engine.ScanReport;
 import dev.nichar.facepalm.engine.ScanStatistics;
 import dev.nichar.facepalm.engine.Severity;
@@ -81,12 +82,22 @@ public class Reporter {
                                  @Nonnull final String version,
                                  @Nonnull final Path outputPathBase) throws Exception {
 
+        performReporting(findings, stats, rootPath, version, outputPathBase, Path.of(rootPath));
+    }
+
+    /** Generates reports with SARIF locations relative to the supplied source root. */
+    public void performReporting(@Nonnull final List<Finding> findings,
+                                 @Nonnull final ScanStatistics stats,
+                                 @Nonnull final String rootPath,
+                                 @Nonnull final String version,
+                                 @Nonnull final Path outputPathBase,
+                                 @Nonnull final Path sarifRoot) throws Exception {
         final var report = buildReport(findings, stats, rootPath, version);
         if (context.getFormats().contains("html")) {
             generateHtml(report, outputPathBase.resolve("facepalm-report.html"));
         }
         if (context.getFormats().contains("sarif")) {
-            generateSarif(report, outputPathBase.resolve("facepalm-report.sarif").toFile());
+            generateSarif(report, outputPathBase.resolve("facepalm-report.sarif").toFile(), sarifRoot);
         }
     }
 
@@ -113,6 +124,13 @@ public class Reporter {
      * Generates a SARIF report for integration with standard security analysis tools.
      */
     public void generateSarif(@Nonnull final ScanReport report, @Nonnull final File outputFile) throws Exception {
+        generateSarif(report, outputFile, Path.of(report.getMetadata().getRootPath()));
+    }
+
+    /** Generates SARIF locations relative to the reactor root for Maven, or scan root for the CLI. */
+    public void generateSarif(@Nonnull final ScanReport report,
+                              @Nonnull final File outputFile,
+                              @Nonnull final Path sarifRoot) throws Exception {
         final var mapper = new ObjectMapper();
         final var sarif = mapper.createObjectNode();
         sarif.put("$schema", "https://schemastore.azurewebsites.net/schemas/json/sarif-2.1.0-rtm.5.json");
@@ -150,13 +168,16 @@ public class Reporter {
                 });
 
                 final var message = result.putObject("message");
-                message.put("text", "Secret detected: " + leak.getMaskedSecret());
+                message.put("text", (InlineSuppressor.UNUSED.equals(occ.getRuleId())
+                    ? "Unused suppression: "
+                    : "Secret detected: ") + leak.getMaskedSecret());
 
                 final var locations = result.putArray("locations");
                 final var loc = locations.addObject();
                 final var phys = loc.putObject("physicalLocation");
-                phys.putObject("artifactLocation").put("uri", pathEscaper.escape(occ.getRelativePath().replace("\\",
-                    "/")));
+                phys.putObject("artifactLocation").put("uri", pathEscaper.escape(sarifRoot.toAbsolutePath().normalize()
+                    .relativize(Path.of(occ.getAbsolutePath()).toAbsolutePath().normalize()).toString().replace("\\",
+                        "/")));
                 phys.putObject("region").put("startLine", occ.getLineNumber());
             }
         }
@@ -184,7 +205,9 @@ public class Reporter {
         for (final var finding : findings) {
             ruleDict.putIfAbsent(finding.getPatternName(), ScanReport.RuleDefinition.builder()
                 .id(finding.getPatternName()).name(finding.getPatternName())
-                .description("Automated detection for " + finding.getPatternName())
+                .description(InlineSuppressor.UNUSED.equals(finding.getPatternName())
+                    ? "Unused suppression marker or entry"
+                    : "Automated detection for " + finding.getPatternName())
                 .remediation("Revoke the secret immediately and update configuration.").build());
         }
 

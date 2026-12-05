@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.nichar.facepalm.config.PatternConfig;
 import dev.nichar.facepalm.pattern.SecretPatternRegistry;
+import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -32,19 +33,13 @@ import org.junit.jupiter.api.Test;
  */
 class FacepalmMojoTest {
 
-    /**
-     * Issue #72: the build error said "Unknown exception" and hid the cause.
-     */
     @Test
-    void explicit_format_property_overrides_literal_pom_configuration() {
-        final var configured = java.util.Set.of("json", "html", "sarif");
-        final var properties = new java.util.Properties();
-        org.assertj.core.api.Assertions.assertThat(FacepalmMojo.reportFormats(configured, null)).isEqualTo(configured);
-        org.assertj.core.api.Assertions.assertThat(FacepalmMojo.reportFormats(configured, properties)).isEqualTo(
-            configured);
-        properties.setProperty("formats", " html,sarif ");
-        org.assertj.core.api.Assertions.assertThat(FacepalmMojo.reportFormats(configured, properties))
-            .containsExactlyInAnyOrder("html", "sarif");
+    void invalid_formats_fail_before_scanning() throws Exception {
+        final var mojo = new FacepalmMojo();
+        set(mojo, "formats", Set.of("xml"));
+        set(mojo, "baseDir", new File("."));
+        final var failure = assertThrows(MojoExecutionException.class, mojo::execute);
+        assertTrue(failure.getMessage().contains("Unsupported report format"));
     }
 
     @Test

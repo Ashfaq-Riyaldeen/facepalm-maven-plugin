@@ -8,7 +8,6 @@ package dev.nichar.facepalm;
 import static dev.nichar.facepalm.configurator.CommaSeparatedConfigurator.COMMA_SEPARATED_CONFIGURATOR;
 
 import com.google.inject.Guice;
-import dev.nichar.facepalm.config.CommaSeparatedValues;
 import dev.nichar.facepalm.config.EngineConfig;
 import dev.nichar.facepalm.config.EvaluatorConfig;
 import dev.nichar.facepalm.config.PatternConfig;
@@ -21,10 +20,10 @@ import dev.nichar.facepalm.engine.ScoringStrategy;
 import dev.nichar.facepalm.module.FacepalmConfigModule;
 import dev.nichar.facepalm.module.FacepalmLogModule;
 import dev.nichar.facepalm.module.MavenFacepalmLog;
+import dev.nichar.facepalm.report.ReportFormats;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.File;
-import java.util.Properties;
 import java.util.Set;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
@@ -211,16 +210,6 @@ public class FacepalmMojo extends AbstractMojo {
     @Parameter(property = "formats", defaultValue = "json")
     private Set<String> formats;
 
-    /** Explicit command-line properties take precedence over literal POM format configuration. */
-    @Parameter(defaultValue = "${session.userProperties}", readonly = true)
-    private Properties userProperties;
-
-    static Set<String> reportFormats(final Set<String> configured, final Properties properties) {
-        return properties != null && properties.containsKey("formats")
-            ? CommaSeparatedValues.split(properties.getProperty("formats"))
-            : configured;
-    }
-
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException {
         if (skip) {
@@ -238,7 +227,11 @@ public class FacepalmMojo extends AbstractMojo {
         final var scoring = new ScoringConfig(scoringStrategy, errorThreshold, warningThreshold, showScoring,
             showDetails, failOnError, failOnWarnings);
         final var effectiveConfig = new FacepalmConfig(engine, scoring, evaluators, postProcessing, patterns);
-        effectiveConfig.setFormats(reportFormats(formats, userProperties));
+        try {
+            effectiveConfig.setFormats(ReportFormats.normalize(formats));
+        } catch (IllegalArgumentException e) {
+            throw executionFailure(e);
+        }
 
         // Discover components using Sisu indexing.
         final var space = new URLClassSpace(getClass().getClassLoader());
@@ -269,7 +262,11 @@ public class FacepalmMojo extends AbstractMojo {
         final var rootPath = rootFile.toPath().toAbsolutePath().normalize();
 
         try {
-            runner.run(rootPath, outputDirectory.toPath(), pluginDescriptor.getVersion());
+            final var topLevel = session == null ? null : session.getTopLevelProject();
+            final var sarifRoot = topLevel == null || topLevel.getBasedir() == null
+                ? rootPath
+                : topLevel.getBasedir().toPath().toAbsolutePath().normalize();
+            runner.run(rootPath, outputDirectory.toPath(), pluginDescriptor.getVersion(), null, sarifRoot);
         } catch (ScanFailedException e) {
             // The configured scan policy failed the build.
             throw new MojoFailureException(e.getMessage(), e);

@@ -10,9 +10,7 @@ import dev.nichar.facepalm.config.EvaluatorConfig;
 import dev.nichar.facepalm.config.PatternConfig;
 import dev.nichar.facepalm.config.PostProcessorConfig;
 import dev.nichar.facepalm.config.ScoringConfig;
-import java.util.Locale;
 import java.util.Set;
-import java.util.stream.Collectors;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -63,19 +61,4 @@ public class FacepalmConfig {
         this(engine, scoring, evaluators, postProcessing, patterns, Set.of("json"));
     }
 
-    /** Returns normalized formats, rejecting unknown names before a scan starts. */
-    public Set<String> getFormats() {
-        if (formats == null || formats.isEmpty()) {
-            return Set.of("json");
-        }
-        final var normalized = formats.stream().map(String::strip).filter(value -> !value.isEmpty())
-            .map(value -> value.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
-        for (final var format : normalized) {
-            if (!Set.of("json", "html", "sarif").contains(format)) {
-                throw new IllegalArgumentException("Unsupported report format '" + format
-                    + "'; expected json, html, sarif");
-            }
-        }
-        return normalized.isEmpty() ? Set.of("json") : Set.copyOf(normalized);
-    }
 }

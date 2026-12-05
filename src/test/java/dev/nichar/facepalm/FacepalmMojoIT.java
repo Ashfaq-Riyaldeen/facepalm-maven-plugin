@@ -48,7 +48,8 @@ class FacepalmMojoIT {
     @MavenTest
     @MavenProjectSources(sources = "dev/nichar/facepalm/FacepalmMojoIT/report_formats_project")
     @MavenGoal("verify")
-    void xml_report_formats(final MavenExecutionResult result) {
+    @SystemProperty(value = "formats", content = "sarif")
+    void pom_configured_report_formats(final MavenExecutionResult result) {
         assertThat(result).isSuccessful();
         final var output = result.getMavenProjectResult().getTargetProjectDirectory().resolve("target");
         Assertions.assertThat(output.resolve("facepalm-findings.json")).exists();
@@ -57,7 +58,7 @@ class FacepalmMojoIT {
     }
 
     @MavenTest
-    @MavenProjectSources(sources = "dev/nichar/facepalm/FacepalmMojoIT/report_formats_project")
+    @MavenProjectSources(sources = "dev/nichar/facepalm/FacepalmMojoIT/clean_project")
     @MavenGoal("verify")
     @SystemProperty(value = "formats", content = "html,sarif")
     void selected_report_formats(final MavenExecutionResult result) throws IOException {
@@ -80,6 +81,11 @@ class FacepalmMojoIT {
             final var output = root.resolve(module).resolve("target");
             Assertions.assertThat(output.resolve("facepalm-report.html")).exists();
             Assertions.assertThat(output.resolve("facepalm-report.sarif")).exists();
+            final var sarif = new ObjectMapper().readTree(output.resolve("facepalm-report.sarif").toFile());
+            final var expectedPath = module.equals(".") ? "skipped/credentials.properties"
+                : module + "/credentials.properties";
+            Assertions.assertThat(sarif.path("runs").get(0).path("results").get(0).path("locations").get(0)
+                .path("physicalLocation").path("artifactLocation").path("uri").asText()).isEqualTo(expectedPath);
         }
         Assertions.assertThat(root.resolve("skipped/target/facepalm-report.html")).doesNotExist();
         Assertions.assertThat(root.resolve("skipped/target/facepalm-report.sarif")).doesNotExist();

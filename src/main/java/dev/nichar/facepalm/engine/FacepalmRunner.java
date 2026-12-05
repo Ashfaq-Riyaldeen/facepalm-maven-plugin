@@ -79,6 +79,15 @@ public class FacepalmRunner {
                     @Nonnull final Path outputDir,
                     @Nonnull final String version,
                     @Nullable final StagedFiles staged) throws Exception {
+        run(root, outputDir, version, staged, root);
+    }
+
+    /** Executes a scan using a separate location base for SARIF, such as the Maven reactor root. */
+    public void run(@Nonnull final Path root,
+                    @Nonnull final Path outputDir,
+                    @Nonnull final String version,
+                    @Nullable final StagedFiles staged,
+                    @Nonnull final Path sarifRoot) throws Exception {
         final var formats = context.getFormats();
         getLog().info(staged == null ? "Scanning " + root : "Scanning the staged files in " + root);
 
@@ -104,7 +113,7 @@ public class FacepalmRunner {
             saveFindingsToJson(findings, resultsFile);
         }
         if (formats.contains("html") || formats.contains("sarif")) {
-            reporter.performReporting(findings, stats, root.toString(), version, outputDir);
+            reporter.performReporting(findings, stats, root.toString(), version, outputDir, sarifRoot);
         }
         // A separate file: facepalm-findings.json is a JSON array that consumers read as a list of findings.
         new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(statisticsFile, ScanStatisticsReport.from(

@@ -11,6 +11,7 @@ These parameters control the basic execution of the scan.
 | `skip` | `facepalm.skip` | `false` | Skip the scan and the report, for example in one module of a multi-module build (`<skip>true</skip>` in that module, or `-Dfacepalm.skip=true`). The scan goal logs that it was skipped; the report is left out of the site. |
 | `skipReactorModules` | `skipReactorModules` | not set | `true`: skip descendant reactor module directories whose `scan` execution is enabled. `false`: retain whole-tree scans without the migration hint. Not set: retain whole-tree scans and log a hint once when enabling the option would exclude a descendant module. Ignored when `root` is explicitly configured. In 2.0.0 this becomes the default. |
 | `root` | `root` | `${project.basedir}` | Root directory for scanning. The build fails if it does not exist or is not a readable directory. |
+| `formats` | `formats` | `json` | Comma-separated finding reports: `json`, `html`, `sarif` (for example `<formats>json,html,sarif</formats>` or `-Dformats=json,html,sarif`). Names are case-insensitive; whitespace and duplicates are ignored. Empty selection uses `json`; unknown names fail before scanning. A literal POM configuration takes precedence over `-Dformats`, as for other parameters. |
 | `threads` | `threads` | Available Processors | Concurrent threads for scanning. Must be at least 1; otherwise the build fails. |
 | `maxFileSizeBytes` | `maxFileSizeBytes` | `5242880` (5MB) | Maximum file size in bytes; larger files are ignored. |
 | `skipBinaryRegex` | `skipBinaryRegex` | `.*\\.(png\|jpg\|jpeg\|gif\|pdf\|zip\|jar\|class\|tar\|gz\|exe\|dll)$` | Regex to identify binary files to skip by name, matched case-insensitively against the whole file name (`.*\\.Designer\\.cs` also skips `form1.designer.cs`). Other files are skipped as binary only if more than 5 % of their first 8 KB are control bytes; a few NUL bytes or UTF-16 without a byte order mark are still scanned as text. |
@@ -134,7 +135,3 @@ You can override parameters directly from the command line:
 ```bash
 mvn facepalm:scan -Dscoring.strategy=GATEKEEPER -DfailOnWarnings=true -DshowDetails=true
 ```
-
-## Report formats
-
-`formats` (`-Dformats`, default `json`) selects comma-separated finding reports: `json`, `html`, and `sarif`. For example, `<formats>json,html,sarif</formats>` or `-Dformats=json,html,sarif` generates all three. Names are case-insensitive; whitespace and duplicates are ignored. Empty selection uses `json`; unknown names fail before scanning.
