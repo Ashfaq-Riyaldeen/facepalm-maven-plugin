@@ -50,7 +50,10 @@ public class RegexSecretExtractor implements SecretExtractor {
         final var activePatterns = CompiledPatterns.of(config.getPatterns().getOverrides());
         final long[] masks = new long[activePatterns.size()];
 
-        // One matcher per single-line pattern for the whole file, reset for every line (#441): a new matcher per line
+        boolean alwaysRun = false;
+
+        // At most one matcher per single-line pattern for the whole file, created on its first candidate line.
+        // Reset for every later candidate (#441): a new matcher per line
         // and pattern allocated about 220 bytes per scanned byte. Multi-line patterns are matched on the whole content
         // below.
         final List<SecretPattern> singleLinePatterns = new ArrayList<>(activePatterns.size());
@@ -59,8 +62,9 @@ public class RegexSecretExtractor implements SecretExtractor {
             final var sp = activePatterns.get(index);
             if (!sp.isMultiLine()) {
                 masks[matchers.size()] = activePatterns.mask(index);
+                alwaysRun |= activePatterns.mask(index) == 0;
                 singleLinePatterns.add(sp);
-                matchers.add(sp.getPattern().matcher(""));
+                matchers.add(null);
             }
         }
 
@@ -69,6 +73,9 @@ public class RegexSecretExtractor implements SecretExtractor {
         for (int i = 0; i < lines.size(); i++) {
             final var rawLine = lines.get(i);
             final long candidates = prefilter ? activePatterns.candidates(rawLine) : -1L;
+            if (candidates == 0 && !alwaysRun) {
+                continue;
+            }
 
             // Collect every capture of the line first, so the snippet masks all of them, including values whose
             // finding is dropped as a duplicate (#218). Patterns match on the raw line (#211): quotes stay visible,
@@ -79,7 +86,13 @@ public class RegexSecretExtractor implements SecretExtractor {
                 if (masks[p] != 0 && (masks[p] & candidates) == 0) {
                     continue;
                 }
-                final var m = matchers.get(p).reset(rawLine);
+                var m = matchers.get(p);
+                if (m == null) {
+                    m = singleLinePatterns.get(p).getPattern().matcher(rawLine);
+                    matchers.set(p, m);
+                } else {
+                    m.reset(rawLine);
+                }
                 while (m.find()) {
                     final var group = secretGroup(m);
                     final var start = m.start(group);

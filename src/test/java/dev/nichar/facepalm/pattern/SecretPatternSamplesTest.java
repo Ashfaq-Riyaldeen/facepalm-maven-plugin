@@ -78,14 +78,8 @@ class SecretPatternSamplesTest {
     void detects_positive_sample(final SecretPattern pattern) {
         assertThat(SAMPLES).as("missing samples for %s", pattern.getName()).containsKey(pattern.getName());
         final var positive = SAMPLES.get(pattern.getName())[0];
-        final var compiled = CompiledPatterns.of(java.util.List.of(pattern));
-        assertThat(SecretPatternRegistry.KEYWORDS).containsKey(pattern.getName());
         for (final var sample : SAMPLES.get(pattern.getName())) {
-            assertThat(sample.toLowerCase(java.util.Locale.ROOT))
-                .containsAnyOf(SecretPatternRegistry.KEYWORDS.get(pattern.getName()).toArray(String[]::new));
-        }
-        if (!pattern.isMultiLine()) {
-            assertThat(compiled.candidates(positive) & compiled.mask(0)).isNotZero();
+            assertKeywordCovered(pattern, sample);
         }
 
         assertThat(pattern.getPattern().matcher(positive).find()).as("%s in %s", pattern.getName(), positive).isTrue();
@@ -109,7 +103,23 @@ class SecretPatternSamplesTest {
         final var pattern = SecretPatternRegistry.DEFAULT_PATTERNS.stream()
             .filter(candidate -> candidate.getName().equals(name)).findFirst().orElseThrow();
 
+        assertKeywordCovered(pattern, line);
         assertThat(pattern.getPattern().matcher(line).find()).as("%s in %s", name, line).isEqualTo(detected);
+    }
+
+    private static void assertKeywordCovered(final SecretPattern pattern, final String input) {
+        final var folded = new StringBuilder(input.length());
+        for (int i = 0; i < input.length(); i++) {
+            final char character = input.charAt(i);
+            folded.append(character >= 'A' && character <= 'Z' ? (char) (character + 'a' - 'A') : character);
+        }
+        assertThat(SecretPatternRegistry.KEYWORDS).containsKey(pattern.getName());
+        assertThat(folded.toString()).as("keywords for %s", pattern.getName())
+            .containsAnyOf(SecretPatternRegistry.KEYWORDS.get(pattern.getName()).toArray(String[]::new));
+        if (!pattern.isMultiLine()) {
+            final var compiled = CompiledPatterns.of(java.util.List.of(pattern));
+            assertThat(compiled.candidates(input) & compiled.mask(0)).isNotZero();
+        }
     }
 
     static Stream<Arguments> xmlSamples() {

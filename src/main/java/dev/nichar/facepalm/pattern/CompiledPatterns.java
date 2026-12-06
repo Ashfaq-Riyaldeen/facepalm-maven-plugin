@@ -15,11 +15,13 @@ import java.util.regex.Pattern;
 /** Immutable resolved list with a shared ASCII keyword automaton. No matcher state is shared between files. */
 public final class CompiledPatterns extends AbstractList<SecretPattern> implements RandomAccess {
     private final List<SecretPattern> patterns;
-    private final List<Node> nodes = new ArrayList<>();
+    private final int[] transitions;
+    private final long[] terminalMasks;
     private final long[] masks;
 
     private CompiledPatterns(final List<SecretPattern> patterns) {
         this.patterns = List.copyOf(patterns);
+        final List<Node> nodes = new ArrayList<>();
         masks = new long[patterns.size()];
         nodes.add(new Node());
         int bit = 0;
@@ -69,6 +71,15 @@ public final class CompiledPatterns extends AbstractList<SecretPattern> implemen
                 }
             }
         }
+        transitions = new int[nodes.size() * 128];
+        terminalMasks = new long[nodes.size()];
+        for (int index = 0; index < nodes.size(); index++) {
+            final var node = nodes.get(index);
+            for (int character = 0; character < 128; character++) {
+                transitions[index * 128 + character] = node.next[character] * 128;
+            }
+            terminalMasks[index] = node.hits;
+        }
     }
 
     /** Reuses a resolved snapshot, or compiles a caller-supplied list conservatively. */
@@ -90,8 +101,8 @@ public final class CompiledPatterns extends AbstractList<SecretPattern> implemen
             if (character >= 'A' && character <= 'Z') {
                 character += 'a' - 'A';
             }
-            state = character < 128 ? nodes.get(state).next[character] : 0;
-            hits |= nodes.get(state).hits;
+            state = character < 128 ? transitions[state + character] : 0;
+            hits |= terminalMasks[state / 128];
         }
         return hits;
     }

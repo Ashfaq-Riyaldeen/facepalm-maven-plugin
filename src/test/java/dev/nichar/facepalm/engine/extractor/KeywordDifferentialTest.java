@@ -60,6 +60,19 @@ class KeywordDifferentialTest {
         assertThat(extract("unique69=ABCDEFGH", true)).hasSize(1);
     }
 
+    @Test
+    void keyword_free_lines_still_run_custom_and_multiline_detectors() {
+        final var definitions = new ArrayList<SecretPattern>();
+        definitions.add(new SecretPattern("Custom plain", Pattern.compile("unique=([A-Z]{8})"), 70, 80, false));
+        definitions.add(new SecretPattern("Custom block", Pattern.compile("(?s)BEGIN.*?END"), 90, 95, true));
+        config.setPatterns(new PatternConfig(definitions));
+        config.getPatterns().setDisabledPatterns(dev.nichar.facepalm.pattern.SecretPatternRegistry.DEFAULT_PATTERNS
+            .stream().map(SecretPattern::getName).collect(java.util.stream.Collectors.toSet()));
+        final var content = "unique=ABCDEFGH\nBEGIN\nplain content\nEND";
+        compare(content);
+        assertThat(extract(content, true)).hasSize(2);
+    }
+
     private void compare(final String content) {
         assertThat(extract(content, true)).usingRecursiveComparison().isEqualTo(extract(content, false));
     }

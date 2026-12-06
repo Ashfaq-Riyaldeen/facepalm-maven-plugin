@@ -1133,6 +1133,11 @@
         <!-- Treats the "dummy" integration test projects as resources and processes them to replace Maven placeholders with actual build values. -->
         <!-- Phase: process-test-resources - Occurs during the test preparation lifecycle before any tests are executed. -->
         <testResources>
+            <!-- Raw Jazzer seed bytes must not undergo Maven expression filtering. -->
+            <testResource>
+                <directory>src/test/resources</directory>
+                <filtering>false</filtering>
+            </testResource>
             <testResource>
                 <directory>src/test/resources-its</directory>
                 <!-- Enables the injection of the plugin's current ${project.version} into the test project POMs so they always test against the built version. -->
