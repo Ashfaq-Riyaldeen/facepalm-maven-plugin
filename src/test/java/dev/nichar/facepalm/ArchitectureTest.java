@@ -5,8 +5,10 @@
 
 package dev.nichar.facepalm;
 
+import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.belongToAnyOf;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
@@ -15,6 +17,7 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import dev.nichar.facepalm.engine.FacepalmRunner;
 import dev.nichar.facepalm.engine.ScoringStrategy;
+import java.net.URI;
 import org.apache.maven.plugin.Mojo;
 import org.junit.jupiter.api.Test;
 
@@ -48,8 +51,10 @@ class ArchitectureTest {
      */
     @Test
     void scanning_does_not_depend_on_network_apis() {
-        noClasses().should().dependOnClassesThat()
-            .resideInAnyPackage("java.net..", "javax.net..", "java.rmi..")
+        // URI is a passive value used to encode local SARIF file locations; it opens no connection.
+        noClasses().should().dependOnClassesThat(
+            resideInAnyPackage("java.net..", "javax.net..", "java.rmi..")
+                .and(not(belongToAnyOf(URI.class))))
             .check(CLASSES);
     }
 

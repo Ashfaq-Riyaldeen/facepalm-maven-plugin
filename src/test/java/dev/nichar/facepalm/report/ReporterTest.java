@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,7 +48,8 @@ class ReporterTest {
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Windows file names cannot contain < or >")
     void html_report_masks_secret_and_escapes_repository_content(@TempDir final Path tempDir) throws Exception {
         final var reporter = reporter();
-        final var report = reporter.buildReport(List.of(finding(tempDir)), new ScanStatistics(), "root", "1.0.0");
+        final var report = reporter.buildReport(List.of(finding(tempDir)), new ScanStatistics(), tempDir.toString(),
+            "1.0.0");
 
         final var html = tempDir.resolve("report.html");
         reporter.generateHtml(report, html);
@@ -62,13 +64,56 @@ class ReporterTest {
     @Test
     void sarif_report_masks_secret(@TempDir final Path tempDir) throws Exception {
         final var reporter = reporter();
-        final var report = reporter.buildReport(List.of(finding(tempDir, 90, 90)), new ScanStatistics(), "root",
-            "1.0.0");
+        final var report = reporter.buildReport(List.of(finding(tempDir, 90, 90)), new ScanStatistics(),
+            tempDir.toString(), "1.0.0");
 
         final var sarif = tempDir.resolve("report.sarif");
         reporter.generateSarif(report, sarif.toFile());
 
         assertFalse(Files.readString(sarif).contains(SECRET), "raw secret in SARIF");
+        final var json = new ObjectMapper().readTree(sarif.toFile());
+        assertThat(json.path("runs").get(0).path("results")).hasSize(1);
+        assertThat(json.path("runs").get(0).path("results").get(0).path("locations").get(0)
+            .path("physicalLocation").path("artifactLocation").path("uri").asText())
+                .isEqualTo("application.properties");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "project/sub/../application.properties, application.properties",
+        "project-other/file #100% caf\u00e9.properties, absolute",
+        "project/../outside/file #100% caf\u00e9.properties, absolute" })
+    void report_paths_handle_files_inside_and_outside_base(final String path,
+                                                           final String expected,
+                                                           @TempDir final Path root) throws Exception {
+        final var file = root.resolve(path);
+        assertReportPath(root.resolve("project/."), file, root.resolve("report.sarif"), expected);
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    void report_paths_handle_different_windows_drives(@TempDir final Path output) throws Exception {
+        assertReportPath(Path.of("D:\\project"), Path.of("C:\\outside\\file #100% caf\u00e9.properties"),
+            output.resolve("report.sarif"), "absolute");
+    }
+
+    private static void assertReportPath(final Path base,
+                                         final Path file,
+                                         final Path output,
+                                         final String expected) throws Exception {
+        final var reporter = reporter();
+        final var finding = Finding.builder().patternName("GitHub Token").deduplicationHash("outside")
+            .secretValue(SECRET).lineNumber(1).riskScore(90).confidenceScore(90)
+            .context(new FileContext(file, "", List.of())).build();
+        final var report = reporter.buildReport(List.of(finding), new ScanStatistics(), base.toString(), "test");
+        final var normalizedFile = file.toAbsolutePath().normalize();
+        assertThat(report.getLeaks().get(0).getOccurrences().get(0).getRelativePath())
+            .isEqualTo(expected.equals("absolute") ? normalizedFile.toString() : expected);
+        reporter.generateSarif(report, output.toFile());
+        final var json = new ObjectMapper().readTree(output.toFile());
+        assertThat(json.findValuesAsText("uri"))
+            .containsExactly(expected.equals("absolute") ? normalizedFile.toUri().toASCIIString() : expected);
+        assertThat(Files.readString(output)).doesNotContain(SECRET, "%2520");
     }
 
     /**

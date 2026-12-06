@@ -154,6 +154,7 @@ public class Reporter {
             });
         final var results = run.putArray("results");
         final var pathEscaper = new PercentEscaper("/-._~", false);
+        final var base = sarifRoot.toAbsolutePath().normalize();
         for (final var leak : report.getLeaks()) {
             for (final var occ : leak.getOccurrences()) {
                 if (occ.getSeverity() == Severity.SUPPRESSED) {
@@ -175,9 +176,10 @@ public class Reporter {
                 final var locations = result.putArray("locations");
                 final var loc = locations.addObject();
                 final var phys = loc.putObject("physicalLocation");
-                phys.putObject("artifactLocation").put("uri", pathEscaper.escape(sarifRoot.toAbsolutePath().normalize()
-                    .relativize(Path.of(occ.getAbsolutePath()).toAbsolutePath().normalize()).toString().replace("\\",
-                        "/")));
+                final var file = Path.of(occ.getAbsolutePath()).toAbsolutePath().normalize();
+                phys.putObject("artifactLocation").put("uri", file.startsWith(base)
+                    ? pathEscaper.escape(base.relativize(file).toString().replace("\\", "/"))
+                    : file.toUri().toASCIIString());
                 phys.putObject("region").put("startLine", occ.getLineNumber());
             }
         }
@@ -236,8 +238,7 @@ public class Reporter {
                 .hash(deduplicationHash)
                 .scoreHistory(combinedHistory)
                 .occurrences(occs.stream().map(f -> ScanReport.Occurrence.builder()
-                    .relativePath(Path.of(rootPath).toAbsolutePath().normalize()
-                        .relativize(f.getContext().getPath().toAbsolutePath().normalize()).toString())
+                    .relativePath(relative(Path.of(rootPath), f.getContext().getPath()))
                     .severity(f.getSeverity(scoringConfig))
                     .ruleId(f.getPatternName())
                     .absolutePath(f.getContext().getPath().toAbsolutePath().toString())
@@ -268,6 +269,16 @@ public class Reporter {
             .ruleDictionary(ruleDict)
             .leaks(leaks)
             .build();
+    }
+
+    /** Uses relative paths for descendants of the base, and absolute paths for other files. */
+    @Nonnull
+    static String relative(@Nonnull final Path base, @Nonnull final Path file) {
+        final var normalizedBase = base.toAbsolutePath().normalize();
+        final var normalizedFile = file.toAbsolutePath().normalize();
+        return normalizedFile.startsWith(normalizedBase)
+            ? normalizedBase.relativize(normalizedFile).toString()
+            : normalizedFile.toString();
     }
 
     /**

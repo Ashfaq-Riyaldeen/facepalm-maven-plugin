@@ -139,7 +139,7 @@ public class ScanReport {
     public static class Occurrence {
 
         /**
-         * File path relative to the project root.
+         * File path relative to the project root, or absolute when outside that root.
          */
         private String relativePath;
 
