@@ -34,6 +34,7 @@ class FacepalmCliIT {
     void cli_sarif_paths_remain_relative_to_scan_root(@TempDir final Path root, @TempDir final Path output)
             throws Exception {
         final var module = Files.createDirectories(root.resolve("module"));
+        Files.createDirectory(root.resolve(".git"));
         Files.writeString(module.resolve("server.key"), Files.readString(fixture("private_key_project").resolve(
             "src/main/resources/server.key")));
         final var result = run(module, output, "--formats", "sarif");

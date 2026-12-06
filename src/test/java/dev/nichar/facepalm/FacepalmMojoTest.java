@@ -16,6 +16,8 @@ import dev.nichar.facepalm.pattern.SecretPatternRegistry;
 import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -24,6 +26,7 @@ import java.util.regex.PatternSyntaxException;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.logging.SystemStreamLog;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
  * Verifies Maven goal configuration validation, skipping, and failure reporting.
@@ -42,6 +45,9 @@ class FacepalmMojoTest {
         assertTrue(failure.getMessage().contains("Unsupported report format"));
     }
 
+    /**
+     * Issue #72: the build error said "Unknown exception" and hid the cause.
+     */
     @Test
     void execution_failure_states_the_cause() {
         final var cause = new IOException("Permission denied: target/facepalm-findings.json");
@@ -119,6 +125,33 @@ class FacepalmMojoTest {
         final var failure = assertThrows(MojoExecutionException.class,
             () -> FacepalmMojo.validatePatterns(patterns));
         assertTrue(failure.getMessage().contains("Unknown disabled pattern"));
+    }
+
+    @Test
+    void sarif_paths_use_git_root_for_partial_and_nested_projects(@TempDir final Path repository)
+            throws IOException {
+        Files.createDirectory(repository.resolve(".git"));
+        final var first = Files.createDirectories(repository.resolve("project/first"));
+        final var second = Files.createDirectories(repository.resolve("project/second"));
+        assertEquals(repository, FacepalmMojo.sarifRoot(first, first));
+        assertEquals(repository, FacepalmMojo.sarifRoot(second, first));
+        assertEquals(repository, FacepalmMojo.sarifRoot(repository, first));
+    }
+
+    @Test
+    void sarif_paths_use_nearest_worktree_marker(@TempDir final Path repository) throws IOException {
+        Files.createDirectory(repository.resolve(".git"));
+        final var worktree = Files.createDirectory(repository.resolve("worktree"));
+        Files.writeString(worktree.resolve(".git"), "gitdir: metadata-need-not-be-readable");
+        final var module = Files.createDirectories(worktree.resolve("project/module"));
+        assertEquals(worktree, FacepalmMojo.sarifRoot(module, repository));
+    }
+
+    @Test
+    void sarif_paths_retain_current_base_without_git(@TempDir final Path root) throws IOException {
+        final var module = Files.createDirectory(root.resolve("module"));
+        assertEquals(root, FacepalmMojo.sarifRoot(module, root));
+        assertEquals(module, FacepalmMojo.sarifRoot(module, module));
     }
 
     private static void set(final Object target, final String name, final Object value)

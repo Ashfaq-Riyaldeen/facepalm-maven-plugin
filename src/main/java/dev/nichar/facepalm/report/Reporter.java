@@ -127,7 +127,7 @@ public class Reporter {
         generateSarif(report, outputFile, Path.of(report.getMetadata().getRootPath()));
     }
 
-    /** Generates SARIF locations relative to the reactor root for Maven, or scan root for the CLI. */
+    /** Generates SARIF locations relative to the supplied Maven source root, or scan root for the CLI. */
     public void generateSarif(@Nonnull final ScanReport report,
                               @Nonnull final File outputFile,
                               @Nonnull final Path sarifRoot) throws Exception {

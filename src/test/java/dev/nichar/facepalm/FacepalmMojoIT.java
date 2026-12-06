@@ -8,6 +8,7 @@ package dev.nichar.facepalm;
 import static com.soebes.itf.extension.assertj.MavenITAssertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.soebes.itf.jupiter.extension.BeforeEachMaven;
 import com.soebes.itf.jupiter.extension.MavenGoal;
 import com.soebes.itf.jupiter.extension.MavenJupiterExtension;
 import com.soebes.itf.jupiter.extension.MavenOption;
@@ -16,11 +17,14 @@ import com.soebes.itf.jupiter.extension.MavenTest;
 import com.soebes.itf.jupiter.extension.MavenVerbose;
 import com.soebes.itf.jupiter.extension.SystemProperty;
 import com.soebes.itf.jupiter.maven.MavenExecutionResult;
+import com.soebes.itf.jupiter.maven.MavenProjectResult;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.StreamSupport;
 import org.assertj.core.api.Assertions;
+import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 
@@ -44,6 +48,62 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
 @MavenJupiterExtension
 @Execution(ExecutionMode.CONCURRENT)
 class FacepalmMojoIT {
+
+    @BeforeEachMaven
+    void prepare_sarif_repository(final MavenProjectResult project, final TestInfo test) throws IOException {
+        final var name = test.getTestMethod().orElseThrow().getName();
+        final var root = project.getTargetProjectDirectory();
+        if (name.equals("sarif_paths_for_nested_maven_project")) {
+            Files.createDirectories(root.getParent().resolve(".git"));
+        } else if (name.equals("sarif_paths_from_child_worktree")) {
+            Files.writeString(root.resolve(".git"), "gitdir: missing-test-metadata");
+        } else if (name.equals("sarif_paths_for_partial_reactor")
+            || name.equals("reactor_modules_generate_selected_reports")) {
+            Files.createDirectories(root.resolve(".git"));
+        }
+    }
+
+    @MavenTest
+    @MavenProjectSources(sources = "dev/nichar/facepalm/FacepalmMojoIT/reactor_project")
+    @MavenGoal("verify")
+    @MavenOption(value = "-pl", parameter = "first,second")
+    @SystemProperty(value = "skipReactorModules", content = "true")
+    @SystemProperty(value = "formats", content = "sarif")
+    void sarif_paths_for_partial_reactor(final MavenExecutionResult result) throws IOException {
+        assertThat(result).isSuccessful();
+        final var root = result.getMavenProjectResult().getTargetProjectDirectory();
+        assertSarifPath(root.resolve("first"), "first/credentials.properties");
+        assertSarifPath(root.resolve("second"), "second/credentials.properties");
+    }
+
+    @MavenTest
+    @MavenProjectSources(sources = "dev/nichar/facepalm/FacepalmMojoIT/reactor_project")
+    @MavenGoal("verify")
+    @MavenOption(value = "-f", parameter = "first/pom.xml")
+    @SystemProperty(value = "skipReactorModules", content = "true")
+    @SystemProperty(value = "formats", content = "sarif")
+    void sarif_paths_from_child_worktree(final MavenExecutionResult result) throws IOException {
+        assertThat(result).isSuccessful();
+        final var root = result.getMavenProjectResult().getTargetProjectDirectory();
+        assertSarifPath(root.resolve("first"), "first/credentials.properties");
+    }
+
+    @MavenTest
+    @MavenProjectSources(sources = "dev/nichar/facepalm/FacepalmMojoIT/reactor_project")
+    @MavenGoal("verify")
+    @SystemProperty(value = "skipReactorModules", content = "true")
+    @SystemProperty(value = "formats", content = "sarif")
+    void sarif_paths_for_nested_maven_project(final MavenExecutionResult result) throws IOException {
+        assertThat(result).isSuccessful();
+        final var root = result.getMavenProjectResult().getTargetProjectDirectory();
+        assertSarifPath(root.resolve("first"), root.getFileName() + "/first/credentials.properties");
+        assertSarifPath(root.resolve("second"), root.getFileName() + "/second/credentials.properties");
+    }
+
+    private static void assertSarifPath(final Path module, final String expected) throws IOException {
+        final var sarif = new ObjectMapper().readTree(module.resolve("target/facepalm-report.sarif").toFile());
+        Assertions.assertThat(sarif.findValuesAsText("uri")).containsExactly(expected);
+    }
 
     @MavenTest
     @MavenProjectSources(sources = "dev/nichar/facepalm/FacepalmMojoIT/report_formats_project")

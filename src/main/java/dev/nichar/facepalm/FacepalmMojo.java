@@ -24,6 +24,8 @@ import dev.nichar.facepalm.report.ReportFormats;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Set;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.plugin.AbstractMojo;
@@ -263,16 +265,30 @@ public class FacepalmMojo extends AbstractMojo {
 
         try {
             final var topLevel = session == null ? null : session.getTopLevelProject();
-            final var sarifRoot = topLevel == null || topLevel.getBasedir() == null
+            final var fallbackRoot = topLevel == null || topLevel.getBasedir() == null
                 ? rootPath
                 : topLevel.getBasedir().toPath().toAbsolutePath().normalize();
-            runner.run(rootPath, outputDirectory.toPath(), pluginDescriptor.getVersion(), null, sarifRoot);
+            runner.run(rootPath, outputDirectory.toPath(), pluginDescriptor.getVersion(), null,
+                sarifRoot(rootPath, fallbackRoot));
         } catch (ScanFailedException e) {
             // The configured scan policy failed the build.
             throw new MojoFailureException(e.getMessage(), e);
         } catch (Exception e) {
             throw executionFailure(e);
         }
+    }
+
+    /** Finds the nearest Git root, including worktrees, or retains the Maven base outside Git. */
+    @Nonnull
+    static Path sarifRoot(@Nonnull final Path scanRoot, @Nonnull final Path fallbackRoot) {
+        for (var directory = scanRoot.toAbsolutePath().normalize(); directory != null; directory = directory
+            .getParent()) {
+            final var marker = directory.resolve(".git");
+            if (Files.isDirectory(marker) || Files.isRegularFile(marker)) {
+                return directory;
+            }
+        }
+        return fallbackRoot.toAbsolutePath().normalize();
     }
 
     /** Validates the effective registry before any files are scanned. */
