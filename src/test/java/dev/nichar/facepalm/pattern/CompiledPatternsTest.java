@@ -8,7 +8,9 @@ package dev.nichar.facepalm.pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 
@@ -17,7 +19,7 @@ class CompiledPatternsTest {
     @Test
     void overflow_patterns_fall_back_instead_of_reusing_bits() {
         final var builtin = SecretPatternRegistry.DEFAULT_PATTERNS.get(0);
-        final var patterns = CompiledPatterns.of(java.util.Collections.nCopies(65, builtin));
+        final var patterns = CompiledPatterns.of(Collections.nCopies(65, builtin));
         assertThat(patterns.mask(63)).isEqualTo(Long.MIN_VALUE);
         assertThat(patterns.mask(64)).isZero();
         assertThat(patterns.candidates("AKIA")).isEqualTo(-1L);
@@ -33,7 +35,7 @@ class CompiledPatternsTest {
             }
             for (final var keyword : SecretPatternRegistry.KEYWORDS.get(pattern.getName())) {
                 // "gsk_" also contains Twilio's "sk"; several detectors share "sk-".
-                final var input = "\u0130\ud83d\ude00" + keyword.toUpperCase(java.util.Locale.ROOT) + keyword;
+                final var input = "\u0130\ud83d\ude00" + keyword.toUpperCase(Locale.ROOT) + keyword;
                 assertThat(patterns.candidates(input) & patterns.mask(i)).isNotZero();
             }
         }

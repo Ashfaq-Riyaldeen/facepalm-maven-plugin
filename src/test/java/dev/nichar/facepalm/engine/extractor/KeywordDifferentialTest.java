@@ -11,14 +11,18 @@ import dev.nichar.facepalm.FacepalmConfig;
 import dev.nichar.facepalm.TestContainer;
 import dev.nichar.facepalm.config.PatternConfig;
 import dev.nichar.facepalm.engine.FileContext;
+import dev.nichar.facepalm.engine.Finding;
 import dev.nichar.facepalm.pattern.SecretPattern;
+import dev.nichar.facepalm.pattern.SecretPatternRegistry;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Random;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 class KeywordDifferentialTest {
@@ -27,7 +31,7 @@ class KeywordDifferentialTest {
 
     @Test
     void fixtures_sources_and_docs_have_identical_findings() throws Exception {
-        for (final var root : java.util.List.of("src/test/resources-its", "src/main", "docs")) {
+        for (final var root : List.of("src/test/resources-its", "src/main", "docs")) {
             try (final var paths = Files.walk(Path.of(root))) {
                 for (final var path : paths.filter(Files::isRegularFile).toList()) {
                     compare(Files.readString(path));
@@ -66,8 +70,8 @@ class KeywordDifferentialTest {
         definitions.add(new SecretPattern("Custom plain", Pattern.compile("unique=([A-Z]{8})"), 70, 80, false));
         definitions.add(new SecretPattern("Custom block", Pattern.compile("(?s)BEGIN.*?END"), 90, 95, true));
         config.setPatterns(new PatternConfig(definitions));
-        config.getPatterns().setDisabledPatterns(dev.nichar.facepalm.pattern.SecretPatternRegistry.DEFAULT_PATTERNS
-            .stream().map(SecretPattern::getName).collect(java.util.stream.Collectors.toSet()));
+        config.getPatterns().setDisabledPatterns(SecretPatternRegistry.DEFAULT_PATTERNS
+            .stream().map(SecretPattern::getName).collect(Collectors.toSet()));
         final var content = "unique=ABCDEFGH\nBEGIN\nplain content\nEND";
         compare(content);
         assertThat(extract(content, true)).hasSize(2);
@@ -77,7 +81,7 @@ class KeywordDifferentialTest {
         assertThat(extract(content, true)).usingRecursiveComparison().isEqualTo(extract(content, false));
     }
 
-    private java.util.List<dev.nichar.facepalm.engine.Finding> extract(final String content, final boolean filter) {
+    private List<Finding> extract(final String content, final boolean filter) {
         return extractor.extract(new FileContext(Path.of("fixture.properties"), content,
             Arrays.asList(content.split("\\R"))), filter);
     }

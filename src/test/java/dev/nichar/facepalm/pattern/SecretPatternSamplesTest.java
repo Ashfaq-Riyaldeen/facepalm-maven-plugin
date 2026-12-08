@@ -7,6 +7,7 @@ package dev.nichar.facepalm.pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -117,7 +118,7 @@ class SecretPatternSamplesTest {
         assertThat(folded.toString()).as("keywords for %s", pattern.getName())
             .containsAnyOf(SecretPatternRegistry.KEYWORDS.get(pattern.getName()).toArray(String[]::new));
         if (!pattern.isMultiLine()) {
-            final var compiled = CompiledPatterns.of(java.util.List.of(pattern));
+            final var compiled = CompiledPatterns.of(List.of(pattern));
             assertThat(compiled.candidates(input) & compiled.mask(0)).isNotZero();
         }
     }

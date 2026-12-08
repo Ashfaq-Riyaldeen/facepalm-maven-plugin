@@ -5,6 +5,8 @@
 
 package dev.nichar.facepalm.engine.extractor;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.code_intelligence.jazzer.api.FuzzedDataProvider;
 import com.code_intelligence.jazzer.junit.FuzzTest;
 import dev.nichar.facepalm.FacepalmConfig;
@@ -49,7 +51,7 @@ class RegexSecretExtractorFuzzTest {
         final var lines = Arrays.asList(content.split("\\R"));
         final var context = new FileContext(PATH, content, lines);
         final var filtered = EXTRACTOR.extract(context);
-        org.assertj.core.api.Assertions.assertThat(filtered).usingRecursiveComparison()
+        assertThat(filtered).usingRecursiveComparison()
             .isEqualTo(EXTRACTOR.extract(context, false));
         for (final var finding : filtered) {
             final var value = finding.getSecretValue();
