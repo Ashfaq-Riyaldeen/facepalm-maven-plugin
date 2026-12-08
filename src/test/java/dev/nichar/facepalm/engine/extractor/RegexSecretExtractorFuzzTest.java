@@ -18,7 +18,8 @@ import java.util.Arrays;
 /**
  * Fuzzes {@link RegexSecretExtractor#extract} with every default pattern over random file content (#178). It must
  * never throw, and every finding must have a non-empty value taken from the content and a line number inside the
- * file. Catastrophic backtracking shows up as a timeout: ClusterFuzzLite stops an input after the {@code timeout} in
+ * file. Every input is also extracted without the keyword filter and must give the same findings.
+ * Catastrophic backtracking shows up as a timeout: ClusterFuzzLite stops an input after the {@code timeout} in
  * {@code .clusterfuzzlite/build.sh}.
  * <p>
  * {@code mvn test} runs it once, in regression mode. {@code JAZZER_FUZZ=1 mvn test -Dtest=RegexSecretExtractorFuzzTest}

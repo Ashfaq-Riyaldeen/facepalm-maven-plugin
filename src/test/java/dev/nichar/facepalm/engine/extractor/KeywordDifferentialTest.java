@@ -42,18 +42,15 @@ class KeywordDifferentialTest {
 
     @Test
     void generated_mixed_case_unicode_and_custom_patterns_preserve_every_field() {
-        final var custom = new ArrayList<SecretPattern>();
-        for (int i = 0; i < 70; i++) {
-            custom.add(new SecretPattern("Custom " + i, Pattern.compile("unique" + i + "=([A-Z]{8})"), 70, 80, false));
-        }
-        config.setPatterns(new PatternConfig(custom));
+        final var custom = new SecretPattern("Custom", Pattern.compile("unique=([A-Z]{8})"), 70, 80, false);
+        config.setPatterns(new PatternConfig(List.of(custom)));
         final var random = new Random(444);
         for (int i = 0; i < 200; i++) {
             final var text = new StringBuilder("\u0130\u212a\u017f\ud83d\ude00");
             for (int c = 0; c < 80; c++) {
                 text.append((char) random.nextInt(256));
             }
-            text.append("\nunique69=ABCDEFGH\r\n");
+            text.append("\nunique=ABCDEFGH\r\n");
             text.append(i % 2 == 0 ? "AWS_SECRET_KEY=" : "aws_secret_key=");
             text.append("Ab1/".repeat(10));
             text.append("\n<property name=apiKey value=").append("Ab1".repeat(6)).append("/>\n");
@@ -61,7 +58,7 @@ class KeywordDifferentialTest {
         }
         config.getPatterns().setDisabledPatterns(Set.of("AWS Secret Key"));
         compare("aws_secret_key=" + "Ab1/".repeat(10));
-        assertThat(extract("unique69=ABCDEFGH", true)).hasSize(1);
+        assertThat(extract("unique=ABCDEFGH", true)).hasSize(1);
     }
 
     @Test

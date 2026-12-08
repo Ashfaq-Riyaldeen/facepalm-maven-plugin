@@ -52,10 +52,9 @@ public class RegexSecretExtractor implements SecretExtractor {
 
         boolean alwaysRun = false;
 
-        // At most one matcher per single-line pattern for the whole file, created on its first candidate line.
-        // Reset for every later candidate (#441): a new matcher per line
-        // and pattern allocated about 220 bytes per scanned byte. Multi-line patterns are matched on the whole content
-        // below.
+        // At most one matcher per single-line pattern for the whole file, created on its first candidate line and
+        // reset for every later candidate (#441): a new matcher per line and pattern allocated about 220 bytes per
+        // scanned byte. Multi-line patterns are matched on the whole content below.
         final List<SecretPattern> singleLinePatterns = new ArrayList<>(activePatterns.size());
         final List<Matcher> matchers = new ArrayList<>(activePatterns.size());
         for (int index = 0; index < activePatterns.size(); index++) {
